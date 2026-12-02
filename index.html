@@ -5288,7 +5288,7 @@ const S={user:null,status:'off',msg:'',last:state.last||0,ready:false,api:null,u
 const hash=s=>{let h1=0x811c9dc5,h2=0x9e3779b9;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,16777619);h2=Math.imul(h2^c,2246822519);h2^=h2>>>13}return (h1>>>0).toString(36)+(h2>>>0).toString(36)+s.length.toString(36)};
 const docId=id=>'r_'+encodeURIComponent(String(id)).replace(/\./g,'%2E');
 const idOf=d=>decodeURIComponent(d.slice(2));
-const PLAN='__plan__';
+const PLAN='__plan__',PLAN_DOC='kbplan';/* Firestore erlaubt keine Namen wie __x__ */
 
 /* ---------- Bilder, die auf diesem Gerät (noch) fehlen ---------- */
 const MISS_SVG=btoa('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a241f"/><stop offset="1" stop-color="#1b1714"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><g fill="none" stroke="#5a4f45" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><circle cx="200" cy="150" r="56"/><circle cx="200" cy="150" r="30"/><path d="M110 104v40a14 14 0 0 0 14 14v38M124 104v28M290 104c-14 8-16 34-16 50h16v42"/></g></svg>');
@@ -5302,7 +5302,8 @@ Storage.prototype.setItem=function(k,v){const before=this===LS?LS.getItem(k):nul
 Storage.prototype.removeItem=function(k){const had=this===LS&&LS.getItem(k)!==null;rawRemove.call(this,k);
   if(this===LS&&!S.applying&&synced(k)&&had){if(S.ready){kmeta[k]=tick();saveK();queue(k)}else if(byUser()||(!S.user&&state.init==null)){kmeta[k]=tick();saveK()}}};
 function queue(k){S.dirty.add(k);schedule()}
-function schedule(){clearTimeout(S.timer);S.timer=setTimeout(flush,1500);paint()}
+function savePending(){state.pr=[...S.rdirty];state.pk=[...S.dirty];saveState()}
+function schedule(){savePending();clearTimeout(S.timer);S.timer=setTimeout(flush,1500);paint()}
 
 /* ---------- Rezepte: Änderungen erkennen ---------- */
 const hasDB=()=>{try{return typeof recipeDbReady!=='undefined'&&recipeDbReady&&typeof recipeSignatures!=='undefined'}catch(e){return false}};
@@ -5331,15 +5332,15 @@ async function loadApi(){if(S.api)return S.api;if(window.__kbSyncAdapter){S.api=
     chunks:async(uid,key,n)=>{const parts=await Promise.all(Array.from({length:n},(_,i)=>F.getDoc(F.doc(db,'users',uid,'kbchunks',key+'__'+i))));return parts.map(p=>(p.data()||{}).c||'').join('')},
     allRecs:async uid=>{const a=await F.getDocs(rec(uid));return a.docs.map(d=>({id:d.id,data:d.data()}))},
     hasData:async uid=>{const a=await F.getDocs(F.query(rec(uid),F.limit(1)));if(!a.empty)return true;const b=await F.getDocs(F.query(kv(uid),F.limit(1)));return !b.empty},
-    putRecs:async(uid,list)=>{for(let i=0;i<list.length;i+=400){const b=F.writeBatch(db);list.slice(i,i+400).forEach(x=>b.set(F.doc(rec(uid),x.id),x.v==null?{del:true,t:x.t,d:device}:{v:x.v,t:x.t,d:device}));await b.commit()}}};
+    putRecs:async(uid,list)=>{let i=0;while(i<list.length){const b=F.writeBatch(db);let n=0,bytes=0;while(i<list.length&&n<300&&(n===0||bytes+(list[i].v||'').length<4000000)){const x=list[i];b.set(F.doc(rec(uid),x.id),x.v==null?{del:true,t:x.t,d:device}:{v:x.v,t:x.t,d:device});bytes+=(x.v||'').length;n++;i++}await b.commit()}}};
   return S.api}
 
 async function flush(){if(!S.user||!S.ready)return;if(!S.dirty.size&&!S.rdirty.size){paint();return}
   const keys=[...S.dirty],rids=[...S.rdirty];S.dirty.clear();S.rdirty.clear();setStatus('busy','Speichert …');
   try{for(const k of keys)await S.api.putKv(S.user.uid,k,LS.getItem(k),kmeta[k]||tick());
-    if(rids.length){const m=localSigs();const list=rids.map(id=>{const sig=m.get(id);return {id:id===PLAN?PLAN:docId(id),v:sig==null?null:sig,t:(rmeta[id]||[0,tick()])[1]}}).filter(x=>x.v==null||x.v.length<900000);await S.api.putRecs(S.user.uid,list)}
-    S.last=Date.now();state.last=S.last;saveState();setStatus('on','')}
-  catch(e){keys.forEach(k=>S.dirty.add(k));rids.forEach(k=>S.rdirty.add(k));setStatus('err','Speichern fehlgeschlagen. Neuer Versuch, sobald Internet da ist.')}}
+    if(rids.length){const m=localSigs();const list=rids.map(id=>{const sig=m.get(id);return {id:id===PLAN?PLAN_DOC:docId(id),v:sig==null?null:sig,t:(rmeta[id]||[0,tick()])[1]}}).filter(x=>x.v==null||x.v.length<900000);await S.api.putRecs(S.user.uid,list)}
+    S.last=Date.now();state.last=S.last;savePending();setStatus('on','')}
+  catch(e){console.error('Kochbuch-Sync:',e);keys.forEach(k=>S.dirty.add(k));rids.forEach(k=>S.rdirty.add(k));savePending();setStatus('err','Speichern fehlgeschlagen ('+(e&&(e.code||e.message)||e)+'). Neuer Versuch folgt.');setTimeout(()=>{if(S.rdirty.size||S.dirty.size)flush()},30000)}}
 window.addEventListener('online',()=>{if(S.dirty.size||S.rdirty.size)flush()});
 
 /* ---------- Daten aus der Cloud übernehmen ---------- */
@@ -5359,7 +5360,7 @@ async function applyRecs(list){if(!list.length||!hasDB())return 0;try{await reci
   S.applying=false;
   if(n){try{if(!busyUser())render();else S.renderLater=true}catch(e){}}
   return n}
-function recFromDoc(d){const id=d.id===PLAN?PLAN:idOf(d.id);return {id,v:d.data.del?null:d.data.v,t:d.data.t||0,d:d.data.d}}
+function recFromDoc(d){const id=d.id===PLAN_DOC?PLAN:idOf(d.id);return {id,v:d.data.del?null:d.data.v,t:d.data.t||0,d:d.data.d}}
 
 let firstKv=true,firstRec=true,initChoice=null;
 async function onKv(docs,cached){if(firstKv&&cached)return;/* erst die Antwort vom Server abwarten */
@@ -5388,9 +5389,14 @@ function waitApply(){if(busyUser()){setTimeout(waitApply,1500);return}const t=S.
 /* Alle Rezepte direkt vom Server holen und fehlende oder abweichende übernehmen */
 async function pullAll(){if(!S.user||!S.api.allRecs)return;await dbReady();setStatus('busy','Holt alle Rezepte …');
   const docs=await S.api.allRecs(S.user.uid);docs.forEach(d=>seen(d.data.t));const m=localSigs();
-  const take=docs.map(recFromDoc).filter(x=>x.v!=null?m.get(x.id)!==x.v:(m.has(x.id)&&x.t>((rmeta[x.id]||[0,0])[1])));
-  S.cloudCount=docs.filter(d=>!d.data.del&&d.id!==PLAN).length;
-  if(take.length)await applyRecs(take);S.last=Date.now();state.last=S.last;saveState();setStatus('on','');return take.length}
+  const cloud=docs.map(recFromDoc),seenIds=new Set(),take=[],push=[];const lt=id=>(rmeta[id]||[0,0])[1];
+  cloud.forEach(x=>{seenIds.add(x.id);const has=m.has(x.id);
+    if(x.v!=null){if(m.get(x.id)!==x.v){if(has&&lt(x.id)>x.t)push.push(x.id);else take.push(x)}}
+    else if(has){if(x.t>lt(x.id))take.push(x);else push.push(x.id)}});
+  m.forEach((sig,id)=>{if(!seenIds.has(id))push.push(id)});
+  push.forEach(id=>{rmeta[id]=[hash(m.get(id)),tick()];S.rdirty.add(id)});if(push.length){saveR();savePending()}
+  S.cloudCount=docs.filter(d=>!d.data.del&&d.id!==PLAN_DOC).length;
+  if(take.length)await applyRecs(take);if(push.length){await flush();S.cloudCount=Math.max(S.cloudCount,[...m.keys()].filter(id=>id!==PLAN).length)}S.last=Date.now();state.last=S.last;saveState();if(S.status!=='err')setStatus('on','');return take.length+push.length}
 function dbReady(){return new Promise(res=>{const c=()=>{if(hasDB())res();else setTimeout(c,300)};c()})}
 function afterInit(){if(!S.ready){setTimeout(afterInit,500);return}if(S.reloadAfterInit){S.reloadAfterInit=false;setTimeout(()=>{flush().then(reloadSoon)},800)}}
 function ready(){if(!kvReady||!recReady)return;if(initChoice){state.init=S.user.uid;saveState()}S.ready=true;
@@ -5459,6 +5465,7 @@ function start(){if(!S.user)return;setStatus('busy','Verbindet …');const err=e
   S.unsubs.push(S.api.listenRec(S.user.uid,since,(d,c)=>{onRec(d,c).catch(e=>{console.error(e);setStatus('err','Abgleich fehlgeschlagen.')})},err))}
 async function boot(){if(!web())return;try{await loadApi()}catch(e){S.err='Sync konnte nicht geladen werden (keine Internetverbindung?).';paint();return}
   S.api.onUser(u=>{stop();S.user=u;if(u)start();else setStatus('off','');paint()})}
+(state.pr||[]).forEach(id=>S.rdirty.add(id));(state.pk||[]).forEach(k=>S.dirty.add(k));
 window.__kbSync={state:S,flush,scan};
 if(document.readyState==='complete')boot();else window.addEventListener('load',boot);
 })();
