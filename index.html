@@ -1753,7 +1753,7 @@ ${`<div class="recipe-tool-card timer-section multi-kitchen-timers"><div class="
 const label=bookPage===1?'Zutaten & Schritte':bookPage===3?'Notizen':'Rezeptdetails';
 return shell(r.c,esc(r.t),esc(r.c||'Ohne Kapitel'),`${bookPage===3?'':top}${pages}<div class="bookturn">${bookPage>1?'<button class="btn" data-a="book-prev">← Vorherige Seite</button>':''}<span class="page-label">${bookPage}/3</span>${bookPage<3?'<button class="btn p" data-a="book-next">Nächste Seite →</button>':''}</div>`)}
 function edit(i){const r=i==='new'?{t:'',c:CATS[1][0],time:'',srv:4,em:'',ing:[],steps:[],note:''}:find(i)||{};posterData=r.img||null;
-return shell(r.c||'all',i==='new'?'Neues Rezept':'Rezept bearbeiten','',`<section class="pn"><div class="form"><div class="w"><label for="f_t">Titel</label><input id="f_t" value="${esc(r.t)}" placeholder="z. B. Kartoffelsuppe"></div><div><label for="f_c">Kapitel</label><select id="f_c">${chapterNames().map(n=>`<option ${n===r.c?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new__">＋ Neues Kapitel …</option></select></div><input type="hidden" id="f_e" value="${esc(r.em||'')}"><div><label for="f_m">Zeit in Minuten</label><input id="f_m" inputmode="numeric" value="${esc(r.time)}"></div><div><label for="f_s">Menge</label><input id="f_s" inputmode="numeric" value="${esc(r.srv)}"></div><div><label for="f_unit">Bezeichnung der Menge</label><div class="unit-dd" id="unit_dd"><input id="f_unit" autocomplete="off" maxlength="20" value="${esc(r.srvLabel||'')}" placeholder="Portionen"><div class="unit-pop" hidden></div></div></div><div style="grid-column:1/-1" class="nut-form"><label id="nut_lbl">Nährwerte (grob, pro Portion)</label><div class="nut-grid"><div><span>Kalorien</span><input id="f_nut_kcal" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.kcal)||'')}"></div><div><span>Protein</span><input id="f_nut_protein" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.protein)||'')}"></div><div><span>Kohlenhydrate</span><input id="f_nut_carbs" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.carbs)||'')}"></div><div><span>Fett</span><input id="f_nut_fat" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.fat)||'')}"></div><div><span>Zucker</span><input id="f_nut_sugar" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.sugar)||'')}"></div><div><span>Ballaststoffe</span><input id="f_nut_fiber" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.fiber)||'')}"></div></div></div>
+return shell(r.c||'all',i==='new'?'Neues Rezept':'Rezept bearbeiten','',`<section class="pn"><div class="form">${impCard(i)}<div class="w"><label for="f_t">Titel</label><input id="f_t" value="${esc(r.t)}" placeholder="z. B. Kartoffelsuppe"></div><div><label for="f_c">Kapitel</label><select id="f_c">${chapterNames().map(n=>`<option ${n===r.c?'selected':''}>${esc(n)}</option>`).join('')}<option value="__new__">＋ Neues Kapitel …</option></select></div><input type="hidden" id="f_e" value="${esc(r.em||'')}"><div><label for="f_m">Zeit in Minuten</label><input id="f_m" inputmode="numeric" value="${esc(r.time)}"></div><div><label for="f_s">Menge</label><input id="f_s" inputmode="numeric" value="${esc(r.srv)}"></div><div><label for="f_unit">Bezeichnung der Menge</label><div class="unit-dd" id="unit_dd"><input id="f_unit" autocomplete="off" maxlength="20" value="${esc(r.srvLabel||'')}" placeholder="Portionen"><div class="unit-pop" hidden></div></div></div><div style="grid-column:1/-1" class="nut-form"><label id="nut_lbl">Nährwerte (grob, pro Portion)</label><div class="nut-grid"><div><span>Kalorien</span><input id="f_nut_kcal" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.kcal)||'')}"></div><div><span>Protein</span><input id="f_nut_protein" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.protein)||'')}"></div><div><span>Kohlenhydrate</span><input id="f_nut_carbs" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.carbs)||'')}"></div><div><span>Fett</span><input id="f_nut_fat" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.fat)||'')}"></div><div><span>Zucker</span><input id="f_nut_sugar" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.sugar)||'')}"></div><div><span>Ballaststoffe</span><input id="f_nut_fiber" inputmode="decimal" placeholder="0" value="${esc((r.nutrition&&r.nutrition.fiber)||'')}"></div></div></div>
 <div class="import-columns"><section class="posterbox"><h2 style="margin:0">Bild vom Essen</h2><img id="poster_preview" class="poster-preview" src="${esc(r.img||'')}" alt="Vorschau des Essensbildes" style="${r.img?'':'display:none'}"><div id="poster_empty" class="poster-preview" style="${r.img?'display:none;':'display:grid;place-items:center;color:var(--mut)'}">🍽️</div><label class="upload-label" for="poster_file"><input id="poster_file" type="file" accept="image/*"></label><button type="button" class="btn poster-clear" data-poster-clear>🗑 Bild entfernen</button><input type="hidden" id="f_img" value="${esc(r.img||'')}"></section></div><div class="w smart"><label for="f_i">Zutaten</label><div class="fmt-bar" data-fmt="f_i"><button type="button" data-fmt-act="b" title="Markierten Text fett machen"><b>B</b></button><button type="button" data-fmt-act="s" title="Schriftart für markierten Text wählen">𝐼</button></div><textarea id="f_i" rows="9" placeholder="Zutaten hier einfügen …">${esc(ingToText(r))}</textarea><div id="ing_preview" class="sm-prev"></div></div><div class="w smart"><label for="f_p">Zubereitung</label><div class="fmt-bar" data-fmt="f_p"><button type="button" data-fmt-act="b" title="Markierten Text fett machen"><b>B</b></button><button type="button" data-fmt-act="s" title="Schriftart für markierten Text wählen">𝐼</button></div><textarea id="f_p" rows="10" placeholder="Anleitung hier einfügen …">${esc(stepsToText(r))}</textarea><div id="steps_preview" class="sm-prev"></div></div><div class="w smart"><label>Utensilien</label><input type="search" id="ut_search" class="ut-search" placeholder="Utensilien suchen …" autocomplete="off" aria-label="Utensilien suchen"><div id="ut_picker">${utPickerHtml(i==='new'?[]:(r.utensils||[]))}</div></div>${tagPickerHtml(r)}<input type="hidden" id="f_n" value="${esc(r.note||'')}">
 <div class="w acts"><button class="btn p" data-a="save" data-i="${i}">Rezept speichern</button><button class="btn" data-go="${i==='new'?'home':'recipe:'+i}">Abbrechen</button>${i==='new'?'':`<button class="btn recipe-del-btn" type="button" data-pv-del="${esc(i)}">🗑 Rezept löschen</button>`}</div></div></section>`)}
 function settings(){return shell('set','Einstellungen','Rezepte sichern und verwalten',`<section class="pn" style="margin-bottom:16px"><h2>Sicherung</h2><p style="margin-top:0;color:var(--mut)">Sichere und übertrage deine Rezepte inklusive Bildern als Datei und sieh dir den Speicher an.</p><button class="btn p" data-go="backup">Zur Datensicherung</button></section><section class="pn" style="margin-bottom:16px"><h2>Umrechnung in Gramm</h2><div class="ts-grid3">${trConvFields()}</div><button class="btn p" data-conv-save style="margin-top:12px">Speichern</button></section><section class="pn" style="margin-bottom:16px"><h2>Darstellung</h2><p style="margin-top:0;color:var(--mut)">Wähle zwischen der großen PC-Ansicht und der mobil optimierten App-Ansicht.</p><button class="btn" data-a="mode">Darstellung ändern</button></section><section class="pn"><h2>Kochbuch leeren</h2><p style="margin-top:0;color:var(--mut)">Entfernt alle Rezepte, auch die fünf Beispiele, und den Wochenplan.</p><button class="btn d" data-a="wipe">Alle Rezepte löschen</button></section>`)}
@@ -4924,6 +4924,294 @@ const AMT_TAIL=new RegExp('^(.*?\\S)\\s+((?:(?:ca\\.?|circa|etwa|ungefähr)\\s+)
 function amtFront(t){const x=String(t||'').trim();if(!x||SM_AMOUNT.test(x))return x;const m=AMT_TAIL.exec(x);if(!m)return x;const head=m[1].replace(/[,;:]\s*$/,'').trim();return head?m[2].trim()+' '+head:x}
 parseIngredients=function(text){return _parseIng0(text).map(e=>e.type==='i'?Object.assign({},e,{text:amtFront(e.text)}):e)};
 function tmBoxHtml(art){const a=tmRead(art);return `<div class="step-tmh">⏱ Timer beim Kochen</div>${a.map((t,k)=>`<div class="step-tmr"><div class="stm-line"><input class="stm-n" type="text" placeholder="Wofür? z. B. backen" value="${esc(t.n||'')}" aria-label="Grund des Timers"><button type="button" class="stm-x" data-stm-del="${k}" aria-label="Timer entfernen">×</button></div><input class="stm-m" inputmode="decimal" placeholder="Zeit in Minuten" value="${t.s>0?esc(fmtS(Math.round(t.s/6)/10)):''}" aria-label="Minuten"></div>`).join('')}${a.length<4?'<button type="button" class="stm-add" data-stm-add>＋ Timer</button>':''}`}
+/* ===== Rezept per Vorlage einfügen (ChatGPT): Prompt kopieren, Einfügen, Prüfansicht ===== */
+const IMP={mode:'new',rid:'',rec:null,warns:[],raw:'',view:'paste',note:''};
+const IMP_ST_KEYS={titel:'t',name:'t',portionen:'srv',portion:'srv',personen:'srv',menge:'srv',ergibt:'srv',zeit:'time',dauer:'time',gesamtzeit:'time',kapitel:'c',kategorie:'c',tags:'tags',tag:'tags',schlagworte:'tags',utensilien:'ut',küchengeräte:'ut',geräte:'ut',nährwerte:'nut',naehrwerte:'nut',notiz:'note',notizen:'note'};
+const IMP_KEY_RE=/^\s*(?:[-*•]\s*)?(titel|name|portionen|portion|personen|menge|ergibt|zeit|dauer|gesamtzeit|kapitel|kategorie|tags?|schlagworte|utensilien|küchengeräte|geräte|nährwerte|naehrwerte|notizen?)\s*:\s*(.*)$/i;
+function impClean(raw){return String(raw||'').replace(/\r/g,'').replace(/```[a-z]*\n?/gi,'').replace(/\*\*|__/g,'').replace(/^\s*>\s?/gm,'').replace(/ /g,' ')}
+function impTime(txt){
+ txt=String(txt||'');let m=0,f=false,rest=txt;
+ const h=rest.match(/(\d+(?:[.,]\d+)?)\s*(?:h\b|std\w*|stunde\w*)/i);
+ if(h){m+=numC(h[1])*60;rest=rest.replace(h[0],' ');f=true}
+ const mi=rest.match(/(\d+(?:[.,]\d+)?)\s*(?:min\w*)?/i);
+ if(mi){m+=numC(mi[1]);rest=rest.replace(mi[0],' ');f=true}
+ return {s:Math.round(m*60),rest:rest.replace(/\s+/g,' ').trim(),ok:f&&m>0};
+}
+function impSplitList(v){return [...new Set(String(v||'').split(/[,;\n]/).map(x=>x.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean))]}
+function impNutParse(v){
+ const t=String(v||'').toLowerCase().replace(/,(\d)/g,'.$1'),g=re=>{const m=t.match(re);return m?m[1]:''};
+ const o={kcal:g(/(?:kcal|kalorien|energie)\D{0,4}(\d+(?:\.\d+)?)/)||g(/(\d+(?:\.\d+)?)\s*kcal/),protein:g(/(?:protein|eiweiß|eiweiss)\D{0,4}(\d+(?:\.\d+)?)/),carbs:g(/(?:kohlenhydrate?|carbs)\D{0,4}(\d+(?:\.\d+)?)/),fat:g(/fett\D{0,4}(\d+(?:\.\d+)?)/),sugar:g(/zucker\D{0,4}(\d+(?:\.\d+)?)/),fiber:g(/ballaststoffe?\D{0,4}(\d+(?:\.\d+)?)/)};
+ return Object.values(o).some(Boolean)?o:null;
+}
+function impParse(raw){
+ const lines=impClean(raw).split('\n'),W=[],rec={t:'',srv:0,srvLabel:'',time:0,c:'',tags:[],utensils:[],nutrition:null,note:'',ing:[],steps:[]};
+ let sec='head',cur=null,ingText=[],stray=0,titleGuess='';
+ const SEC_ING=/^\s*#{0,3}\s*(?:zutaten|einkaufsliste)\s*:?\s*$/i,SEC_ST=/^\s*#{0,3}\s*(?:zubereitung|anleitung|schritte|zubereitungsschritte)\s*:?\s*$/i;
+ const newStep=title=>{cur={title:title||'',lines:[],tip:'',tm:[],ingNames:[]};rec.steps.push(cur);return cur};
+ lines.forEach(line0=>{
+  const line=line0.trim();if(!line)return;
+  if(SEC_ING.test(line)){sec='ing';return}
+  if(SEC_ST.test(line)){sec='steps';return}
+  const km=IMP_KEY_RE.exec(line);
+  if(km){
+   const k=IMP_ST_KEYS[km[1].toLowerCase()],v=km[2].trim(),headOnly=(k==='time'||k==='srv');
+   if(!(sec==='steps'&&headOnly)){
+    if(k==='t')rec.t=v;
+    else if(k==='srv'){const m=v.match(/(\d+(?:[.,]\d+)?)\s*(.*)$/);if(m){rec.srv=Math.max(1,Math.round(numC(m[1])))||1;const lab=m[2].replace(/[()]/g,'').trim();if(lab&&!/^(portionen?|personen?)$/i.test(lab))rec.srvLabel=lab.slice(0,20)}else W.push('Portionen nicht lesbar: „'+v+'“')}
+    else if(k==='time'){const t=impTime(v);if(t.ok)rec.time=Math.round(t.s/60);else W.push('Zeit nicht lesbar: „'+v+'“')}
+    else if(k==='c')rec.c=v;
+    else if(k==='tags')rec.tags=impSplitList(v);
+    else if(k==='ut')rec.utensils=impSplitList(v);
+    else if(k==='nut'){rec.nutrition=impNutParse(v);if(!rec.nutrition)W.push('Nährwerte nicht lesbar: „'+v+'“')}
+    else if(k==='note')rec.note=v;
+    return;
+   }
+  }
+  if(sec==='ing'){
+   const gm=/^#{2,4}\s*(.*)$/.exec(line);
+   if(gm){ingText.push('## '+gm[1].replace(/:$/,'').trim());return}
+   if(!/^\s*[-*•]/.test(line)&&/:$/.test(line)&&!/\d/.test(line)&&line.length<=50){ingText.push('## '+line.replace(/:$/,'').trim());return}
+   const it=line.replace(/^\s*[-*•–]\s*/,'').trim();if(it)ingText.push('= '+it);return;
+  }
+  if(sec==='steps'){
+   const hm=/^#{2,4}\s*(?:\d+[.)]\s*)?(.*)$/.exec(line);
+   if(hm){newStep(hm[1].replace(/:$/,'').trim());return}
+   const zm=/^\s*(?:[-*•]\s*)?zutaten\s*:\s*(\S.*)$/i.exec(line);
+   if(zm){if(!cur)newStep('');cur.ingNames=impSplitList(zm[1]);return}
+   const tm=/^\s*(?:[-*•]\s*)?(?:tipp|tip)\s*:\s*(\S.*)$/i.exec(line);
+   if(tm){if(!cur)newStep('');cur.tip=tm[1].trim();return}
+   if(!cur)newStep('');
+   let s=line.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/,'').trim();
+   s=s.replace(/\s*\[([^\]]*)\]/g,(all,inner)=>{const t=impTime(inner);if(!t.ok)return all;if(cur.tm.length>=4){W.push('Mehr als 4 Timer in „'+(cur.title||'Schritt')+'“: einer wurde ignoriert');return''}cur.tm.push({s:t.s,n:t.rest.slice(0,30)});return''}).trim();
+   if(s)cur.lines.push(s);return;
+  }
+  if(sec==='head'&&!titleGuess&&!rec.t){titleGuess=line.replace(/^#+\s*/,'');return}
+  if(stray++<3)W.push('Zeile nicht zugeordnet: „'+line.slice(0,50)+'“');
+ });
+ if(!rec.t&&titleGuess){rec.t=titleGuess;W.push('Kein „Titel:“ gefunden, die erste Zeile wurde als Titel genommen.')}
+ if(!ingText.length&&!rec.steps.length)return {ok:false,msg:'Ich finde weder „Zutaten:“ noch „Zubereitung:“ im Text. Wurde der Prompt aus der App benutzt?'};
+ if(!rec.t)W.push('Der Titel fehlt.');
+ if(!ingText.length)W.push('Keine Zutaten gefunden.');
+ if(!rec.steps.length)W.push('Keine Zubereitung gefunden.');
+ if(!rec.srv){rec.srv=4;W.push('Portionen fehlen, es wurden 4 angenommen.')}
+ rec.ing=ingEntriesToLines(parseIngredients(ingText.join('\n')));
+ const il=stepIngLines({ing:rec.ing});
+ rec.steps.forEach((st,n)=>{
+  if(!st.title){st.title='Schritt '+(n+1);st.noTitle=true;W.push('Schritt '+(n+1)+' hat keine Überschrift.')}
+  if(!st.lines.length)W.push('„'+st.title+'“ hat keinen Text.');
+  st.keys=[];st.ingShown=[];
+  st.ingNames.forEach(nm=>{const k=trNorm(nm);let m=il.find(x=>x.key===k);if(!m&&k)m=il.find(x=>x.key&&(x.key.includes(k)||k.includes(x.key)));
+   if(m){if(!st.keys.includes(m.key)){st.keys.push(m.key);st.ingShown.push(m.name)}}else W.push('Zutat „'+nm+'“ (Schritt „'+st.title+'“) steht nicht in der Zutatenliste.')});
+ });
+ const lib=impLib(),lm=new Map(lib.map(u=>[u.toLocaleLowerCase('de-DE'),u]));
+ rec.utNew=[];rec.utensils=[...new Set(rec.utensils.map(u=>{const c=lm.get(u.toLocaleLowerCase('de-DE'));if(c)return c;if(!rec.utNew.includes(u))rec.utNew.push(u);return u}))];
+ const ch=chapterNames();rec.cNew=false;
+ if(rec.c){const m=ch.find(x=>x.toLocaleLowerCase('de-DE')===rec.c.toLocaleLowerCase('de-DE'));if(m)rec.c=m;else rec.cNew=true}
+ return {ok:true,rec,warns:W};
+}
+function impLib(){try{return utensilLib()}catch(e){return []}}
+/* Rezept in die feste Vorlage schreiben (für „Prompt für Änderung“) */
+function impTemplate(r){
+ const L=[],n=r.nutrition||{};
+ L.push('Titel: '+(r.t||''));
+ L.push('Portionen: '+(r.srv||1)+(r.srvLabel&&r.srvLabel!=='Portionen'?' '+r.srvLabel:''));
+ if(r.time)L.push('Zeit: '+r.time);
+ if(r.c)L.push('Kapitel: '+r.c);
+ if((r.tags||[]).length)L.push('Tags: '+r.tags.join(', '));
+ if((r.utensils||[]).length)L.push('Utensilien: '+r.utensils.join(', '));
+ const nn=[['Kalorien',n.kcal],['Protein',n.protein],['Kohlenhydrate',n.carbs],['Fett',n.fat],['Zucker',n.sugar],['Ballaststoffe',n.fiber]].filter(x=>String(x[1]||'').trim());
+ if(nn.length)L.push('Nährwerte: '+nn.map(x=>x[0]+' '+x[1]).join(', '));
+ L.push('','Zutaten:');(r.ing||[]).forEach(x=>{x=String(x);L.push(x.startsWith('## ')?x:'- '+x)});
+ L.push('','Zubereitung:');
+ (r.steps||[]).forEach((s,k)=>{
+  L.push('## '+(((r.stepTitles||[])[k])||'Schritt '+(k+1)));
+  const ls=String(s||'').split('\n').map(x=>x.trim().replace(/^-\s+/,'')).filter(Boolean).map(x=>'- '+x);
+  const tm=((r.stepTimers||[])[k]||[]).map(t=>'['+fmtS(t.s/60)+' min'+(t.n?' '+t.n:'')+']').join(' ');
+  if(tm){if(ls.length)ls[ls.length-1]+=' '+tm;else ls.push('- '+tm)}
+  ls.forEach(x=>L.push(x));
+  let nm=[];try{nm=stepIngsOf(r,k).map(x=>x.name)}catch(e){}
+  if(nm.length)L.push('Zutaten: '+nm.join(', '));
+  const tp=String(((r.stepTips||[])[k])||'').trim();if(tp)L.push('Tipp: '+tp);
+ });
+ return L.join('\n');
+}
+const IMP_FORMAT=`Titel: Spaghetti Carbonara
+Portionen: 4
+Zeit: 25
+Kapitel: Hauptgerichte
+Tags: Italien, Pasta, schnell
+Utensilien: Topf, Pfanne, Reibe
+Nährwerte: Kalorien 650, Protein 28, Kohlenhydrate 70, Fett 28, Zucker 3, Ballaststoffe 4
+
+Zutaten:
+## Für die Nudeln
+- 400 g Spaghetti
+- 1 TL Salz
+## Für die Soße
+- 4 Eier
+- 100 g Parmesan
+
+Zubereitung:
+## Nudeln kochen
+- Wasser in einem großen Topf zum Kochen bringen und salzen.
+- Die Spaghetti hineingeben und kochen. [10 min Nudeln]
+Zutaten: Spaghetti, Salz
+## Soße zubereiten
+- Eier und Parmesan verrühren.
+Zutaten: Eier, Parmesan
+Tipp: Die Pfanne vorher vom Herd nehmen, sonst stockt das Ei.`;
+function impPrompt(r){
+ const ch=chapterNames().join(', '),ut=impLib().slice(0,80).join(', '),tg=impTags().slice(0,80).join(', ');
+ const head=r?'Ändere das folgende Rezept so, wie ich es unten wünsche. Gib das KOMPLETTE geänderte Rezept zurück.':'Schreibe mir ein Rezept zu meinem Wunsch unten.';
+ const rules=`Gib die Antwort als reinen Text in GENAU diesem Format aus (kein Markdown-Fettdruck, keine Tabellen, nichts davor oder danach, am besten in einem Code-Block zum Kopieren):
+
+${IMP_FORMAT}
+
+Regeln:
+- Zeit ist die gesamte Zeit in Minuten. Portionen: nur eine Zahl, bei anderen Einheiten z. B. „12 Stück“.
+- Kapitel: genau eines aus dieser Liste: ${ch}.
+- Tags: kommagetrennt, bevorzugt aus dieser Liste: ${tg||'(noch keine)'}. Neue Tags nur, wenn nötig.
+- Utensilien: kommagetrennt, benutze bevorzugt diese Namen (kurz, ohne Zusätze wie „Bratpfanne“, wenn „Pfanne“ reicht): ${ut||'(noch keine)'}. Neue nur, wenn nötig.
+- Zutaten: Menge IMMER vorne („300 g Mehl“), Einheiten wie g, ml, EL, TL, Stück. Gruppen mit „## Name“ nur, wenn das Rezept Teile hat (z. B. Teig, Füllung), sonst weglassen.
+- Zubereitung: jeder Schritt beginnt mit „## “ und einer kurzen Überschrift, die das GANZE Schritt-Thema beschreibt (z. B. „Teig zubereiten“, nicht „Mehl sieben“). Darunter ein Satz pro Zeile mit „- “.
+- Wartezeiten direkt hinter den Satz in eckigen Klammern: [Minuten und wofür], z. B. [10 min Nudeln] oder [1,5 min Ruhen]. Höchstens 4 pro Schritt.
+- „Zutaten:“ unter einem Schritt nennt nur die Zutaten dieses Schritts, genau so benannt wie in der Zutatenliste. „Tipp:“ nur, wenn es einen echten Tipp gibt.
+- Nährwerte pro Portion, nur Zahlen (kcal bzw. g). Lass die Zeile weg, wenn du es nicht grob schätzen kannst.`;
+ if(r)return head+'\n\n'+rules+'\n\nAKTUELLES REZEPT:\n'+impTemplate(r)+'\n\nMEINE ÄNDERUNG:\n';
+ return head+'\n\n'+rules+'\n\nMEIN REZEPT / WUNSCH:\n';
+}
+function impTags(){try{return tagSuggestions()}catch(e){return []}}
+function impCopy(text,btn){
+ const done=ok=>{if(!btn)return;const o=btn.dataset.o||btn.textContent;btn.dataset.o=o;btn.textContent=ok?'✓ Kopiert':'Kopieren nicht möglich';setTimeout(()=>{btn.textContent=o},2200)};
+ const fb=()=>{try{const t=document.createElement('textarea');t.value=text;t.style.cssText='position:fixed;left:-999px;top:0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();done(ok)}catch(e){done(false)}};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>done(true),fb);else fb();
+}
+function impCard(i){
+ const ex=i&&i!=='new'&&find(i);
+ return `<div class="imp-card"><div class="imp-card-t">${ex?'Mit ChatGPT ändern':'Mit ChatGPT anlegen'}</div><div class="imp-card-b"><button type="button" class="btn" data-imp-prompt="${ex?esc(i):''}">📋 ${ex?'Prompt für Änderung kopieren':'Prompt kopieren'}</button><button type="button" class="btn p" data-imp-open="${ex?esc(i):'new'}">📥 ${ex?'Geänderte Fassung einfügen':'Rezept einfügen'}</button></div></div>`;
+}
+/* ---------- Overlay ---------- */
+function impClose(){const o=document.getElementById('imp-ov');if(o)o.remove();document.documentElement.classList.remove('imp-lock')}
+function impShell(){
+ let o=document.getElementById('imp-ov');if(!o){o=document.createElement('div');o.id='imp-ov';o.className='imp-ov';document.body.appendChild(o);document.documentElement.classList.add('imp-lock')}
+ return o;
+}
+function impPaste(msg){
+ const o=impShell();IMP.view='paste';
+ o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Rezept einfügen"><div class="imp-h"><b>${IMP.mode==='edit'?'Geänderte Fassung einfügen':'Rezept einfügen'}</b><button type="button" data-imp-x aria-label="Schließen">✕</button></div><div class="imp-body"><p class="imp-hint">Füge hier die Antwort von ChatGPT ein.</p><textarea id="imp_ta" rows="12" placeholder="Titel: …&#10;Portionen: …&#10;&#10;Zutaten: …" spellcheck="false">${esc(IMP.raw)}</textarea>${msg?`<div class="imp-warn"><b>Hinweis</b><div>${esc(msg)}</div></div>`:''}</div><div class="imp-foot"><button type="button" class="btn" data-imp-promptcopy>📋 Prompt kopieren</button><button type="button" class="btn p" data-imp-check>Prüfen</button></div></div>`;
+}
+function impOpen(mode,rid){
+ IMP.mode=mode;IMP.rid=rid||'';IMP.raw='';
+ impPaste('');
+ if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(t=>{if(!t||!/zutaten\s*:|zubereitung\s*:|titel\s*:/i.test(t))return;if(IMP.view!=='paste')return;IMP.raw=t;const ta=document.getElementById('imp_ta');if(ta)ta.value=t;impCheck()}).catch(()=>{});
+}
+function impCheck(){
+ const ta=document.getElementById('imp_ta');if(ta)IMP.raw=ta.value;
+ if(!IMP.raw.trim()){impPaste('Das Feld ist leer.');return}
+ const p=impParse(IMP.raw);
+ if(!p.ok){impPaste(p.msg);return}
+ IMP.rec=p.rec;IMP.warns=p.warns;impReview();
+}
+function impChip(txt,attr,cls){return `<span class="imp-chip ${cls||''}">${esc(txt)}<button type="button" ${attr} aria-label="Entfernen">×</button></span>`}
+function impReview(keepScroll){
+ const o=impShell(),r=IMP.rec,old=IMP.mode==='edit'?find(IMP.rid):null,top=(o.querySelector('.imp-body')||{}).scrollTop||0;
+ const chs=chapterNames();if(r.c&&!chs.includes(r.c))chs.push(r.c);
+ const ings=[];let grp=null;
+ r.ing.forEach(x=>{x=String(x);if(x.startsWith('## ')){grp={t:x.slice(3),it:[]};ings.push(grp)}else{if(!grp){grp={t:'',it:[]};ings.push(grp)}grp.it.push(x)}});
+ const nI=r.ing.filter(x=>!String(x).startsWith('## ')).length,nT=r.steps.reduce((a,s)=>a+s.tm.length,0);
+ const w=IMP.warns;
+ const ingHtml=ings.map(g=>`<div class="imp-g">${g.t?`<div class="imp-gh">${esc(g.t)}</div>`:''}<ul>${g.it.map(x=>{const p=ingSplit(x);return `<li><span class="imp-am${p.amount?'':' none'}">${esc(p.amount||'–')}</span><span>${esc(p.name||x)}</span></li>`}).join('')}</ul></div>`).join('')||'<div class="imp-empty">Keine Zutaten</div>';
+ const stHtml=r.steps.map((s,n)=>`<div class="imp-st${s.noTitle?' warn':''}"><div class="imp-st-h"><span class="imp-n">${n+1}</span><input class="imp-in imp-sti" data-imp-st="${n}" value="${esc(s.title)}" aria-label="Überschrift Schritt ${n+1}"></div><ul>${s.lines.map(l=>`<li>${esc(l)}</li>`).join('')||'<li class="imp-empty">kein Text</li>'}</ul>${s.tm.length||s.ingShown.length||s.tip?`<div class="imp-st-x">${s.tm.map(t=>`<span class="imp-tm">⏱ ${esc(fmtS(t.s/60))} min${t.n?' · '+esc(t.n):''}</span>`).join('')}${s.ingShown.map(x=>`<span class="imp-ig">${esc(x)}</span>`).join('')}${s.tip?`<div class="imp-tip">💡 ${esc(s.tip)}</div>`:''}</div>`:''}</div>`).join('');
+ const sum=`${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer${r.utNew.length?` · ${r.utNew.length} neue${r.utNew.length===1?'s':''} Utensil${r.utNew.length===1?'':'ien'}`:''}`;
+ o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Rezept prüfen"><div class="imp-h"><b>${old?'Änderung prüfen':'Rezept prüfen'}</b><button type="button" data-imp-x aria-label="Schließen">✕</button></div><div class="imp-body">
+ ${w.length?`<div class="imp-warn"><b>Bitte ansehen (${w.length})</b>${w.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div>`:''}
+ ${old&&(old.ki&&Array.isArray(old.ki.var)&&old.ki.var.length)?`<div class="imp-warn"><b>Varianten</b><div>Dieses Rezept hat ${old.ki.var.length} Variante${old.ki.var.length===1?'':'n'}. Sie bleiben bestehen, prüfe sie nach dem Speichern, wenn sich Zutaten geändert haben.</div></div>`:''}
+ ${old?'<div class="imp-warn"><b>Ersetzt das Rezept</b><div>Titel, Zutaten, Schritte, Timer, Utensilien und Tags werden durch diese Fassung ersetzt. Bild und Schritt-Bilder (gleiche Überschrift) bleiben.</div></div>':''}
+ <div class="imp-sec">Grunddaten</div>
+ <div class="imp-grid"><label class="imp-f wide">Titel<input class="imp-in" data-imp-f="t" value="${esc(r.t)}"></label>
+ <label class="imp-f">Menge<input class="imp-in" data-imp-f="srv" inputmode="numeric" value="${esc(r.srv)}"></label>
+ <label class="imp-f">Bezeichnung<input class="imp-in" data-imp-f="srvLabel" maxlength="20" placeholder="Portionen" value="${esc(r.srvLabel)}"></label>
+ <label class="imp-f">Zeit (Min.)<input class="imp-in" data-imp-f="time" inputmode="numeric" value="${esc(r.time||'')}"></label>
+ <label class="imp-f">Kapitel<select class="imp-in" data-imp-f="c">${r.c?'':'<option value="">– wie bisher / Standard –</option>'}${chs.map(n=>`<option ${n===r.c?'selected':''}>${esc(n)}</option>`).join('')}</select>${r.cNew?'<span class="imp-new">neues Kapitel</span>':''}</label></div>
+ <div class="imp-sec">Tags</div><div class="imp-chips">${r.tags.map((t,k)=>impChip(t,`data-imp-rmtag="${k}"`)).join('')||'<span class="imp-empty">keine</span>'}</div>
+ <div class="imp-sec">Utensilien</div><div class="imp-chips">${r.utensils.map((t,k)=>impChip(t,`data-imp-rmut="${k}"`,r.utNew.includes(t)?'new':'')).join('')||'<span class="imp-empty">keine</span>'}</div>${r.utNew.length?'<div class="imp-note">Goldene Chips mit „neu“ sind noch nicht in deiner Liste. Antippen auf × entfernt sie.</div>':''}
+ ${r.nutrition?`<div class="imp-sec">Nährwerte pro Portion</div><div class="imp-note">${[['Kalorien',r.nutrition.kcal,'kcal'],['Protein',r.nutrition.protein,'g'],['Kohlenhydrate',r.nutrition.carbs,'g'],['Fett',r.nutrition.fat,'g'],['Zucker',r.nutrition.sugar,'g'],['Ballaststoffe',r.nutrition.fiber,'g']].filter(x=>x[1]).map(x=>esc(x[0])+' '+esc(x[1])+' '+x[2]).join(' · ')}</div>`:''}
+ <div class="imp-sec">Zutaten</div>${ingHtml}
+ <div class="imp-sec">Zubereitung</div>${stHtml||'<div class="imp-empty">Keine Schritte</div>'}
+ </div><div class="imp-foot"><div class="imp-sum">${sum}</div><div class="imp-acts"><button type="button" class="btn" data-imp-back>← Text</button><button type="button" class="btn" data-imp-save="edit">Speichern + bearbeiten</button><button type="button" class="btn p" data-imp-save="view">Speichern</button></div></div></div>`;
+ IMP.view='review';const b=o.querySelector('.imp-body');if(b&&keepScroll)b.scrollTop=top;
+}
+function impSave(after){
+ const r=IMP.rec;if(!r)return;
+ const t=String(r.t||'').trim();if(!t){alert('Bitte einen Titel eintragen.');return}
+ const old=IMP.mode==='edit'?find(IMP.rid):null;
+ const il=stepIngLines({ing:r.ing});
+ const oT=(old&&old.stepTitles)||[],oImg=(old&&old.stepImages)||[],oPos=(old&&old.stepImagePositions)||[],used=new Set(),same=old&&(old.steps||[]).length===r.steps.length;
+ const o={t,c:r.c||(old?old.c:CATS[1][0]),time:parseInt(r.time)||0,srv:Math.max(1,parseInt(r.srv)||1),srvLabel:r.srvLabel||'',ing:r.ing.slice(),steps:r.steps.map(s=>s.lines.map(l=>'- '+l).join('\n')),stepTitles:r.steps.map(s=>s.title),stepTips:r.steps.map(s=>s.tip||''),stepTimers:r.steps.map(s=>s.tm.map(x=>({s:x.s,n:x.n||''}))),stepIngs:r.steps.map(s=>(s.keys||[]).filter(k=>il.some(x=>x.key===k))),stepAmts:[],stepHtml:[],stepDone:[],stepImages:[],stepImagePositions:[]};
+ r.steps.forEach((s,n)=>{let j=-1;const lt=s.title.trim().toLocaleLowerCase('de-DE');if(lt)j=oT.findIndex((x,k)=>!used.has(k)&&String(x||'').trim().toLocaleLowerCase('de-DE')===lt);if(j<0&&same&&!used.has(n))j=n;if(j>=0)used.add(j);o.stepImages.push(j>=0?(oImg[j]||''):'');o.stepImagePositions.push(j>=0?(oPos[j]||{x:50,y:50}):{x:50,y:50});if(j>=0&&!o.stepTips[n]&&old.stepTips&&old.stepTips[j])o.stepTips[n]=old.stepTips[j]});
+ if(r.utensils.length||!old)o.utensils=r.utensils.slice();
+ if(r.tags.length||!old)o.tags=r.tags.slice();
+ const nu=r.nutrition;o.nutrition=nu?{kcal:nu.kcal||'',protein:nu.protein||'',carbs:nu.carbs||'',fat:nu.fat||'',sugar:nu.sugar||'',fiber:nu.fiber||''}:((old&&old.nutrition)||{kcal:'',protein:'',carbs:'',fat:'',sugar:'',fiber:''});
+ if(r.note)o.note=r.note;else if(!old)o.note='';
+ let rid;
+ if(old){const bak={...old};Object.assign(old,o);if(!save()){Object.keys(old).forEach(k=>delete old[k]);Object.assign(old,bak);alert('Speichern fehlgeschlagen. Das Rezept wurde nicht geändert. Bitte erstelle zuerst eine Sicherung.');return}rid=old.id}
+ else{const n={id:id(),fav:false,em:'',img:'',guideImg:'',...o};R.unshift(n);if(!save()){R=R.filter(x=>x.id!==n.id);alert('Speichern fehlgeschlagen. Deine bisherigen Rezepte wurden nicht gelöscht. Bitte erstelle zuerst eine Sicherung.');return}rid=n.id}
+ impClose();go((after==='edit'?'edit:':'recipe:')+rid);
+}
+document.addEventListener('click',e=>{
+ const T=q=>e.target.closest&&e.target.closest(q);let b;
+ if(b=T('[data-imp-prompt]')){e.preventDefault();const rid=b.dataset.impPrompt,r=rid?find(rid):null;impCopy(impPrompt(r||null),b);return}
+ if(b=T('[data-imp-open]')){e.preventDefault();const rid=b.dataset.impOpen;impOpen(rid==='new'?'new':'edit',rid==='new'?'':rid);return}
+ if(T('[data-imp-x]')){e.preventDefault();impClose();return}
+ if(b=T('[data-imp-promptcopy]')){e.preventDefault();const r=IMP.mode==='edit'?find(IMP.rid):null;impCopy(impPrompt(r||null),b);return}
+ if(T('[data-imp-check]')){e.preventDefault();impCheck();return}
+ if(T('[data-imp-back]')){e.preventDefault();impPaste('');return}
+ if(b=T('[data-imp-save]')){e.preventDefault();impSave(b.dataset.impSave);return}
+ if(b=T('[data-imp-rmtag]')){e.preventDefault();IMP.rec.tags.splice(Number(b.dataset.impRmtag),1);impReview(true);return}
+ if(b=T('[data-imp-rmut]')){e.preventDefault();const k=Number(b.dataset.impRmut),u=IMP.rec.utensils.splice(k,1)[0];IMP.rec.utNew=IMP.rec.utNew.filter(x=>x!==u);impReview(true);return}
+});
+document.addEventListener('input',e=>{
+ const el=e.target;if(!el||!el.matches||!IMP.rec||IMP.view!=='review')return;
+ if(el.matches('[data-imp-f]')){const k=el.dataset.impF;IMP.rec[k]=el.value;if(k==='c')IMP.rec.cNew=false;return}
+ if(el.matches('[data-imp-st]')){const s=IMP.rec.steps[Number(el.dataset.impSt)];if(s){s.title=el.value;s.noTitle=false}}
+});
+document.addEventListener('change',e=>{const el=e.target;if(el&&el.matches&&el.matches('select[data-imp-f]')&&IMP.rec){IMP.rec[el.dataset.impF]=el.value}});
+(function(){const st=document.createElement('style');st.textContent=`
+html.imp-lock,html.imp-lock body{overflow:hidden}
+.imp-card{grid-column:1/-1;border:1px solid rgba(234,191,104,.35);background:rgba(234,191,104,.07);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.imp-card-t{font-weight:700;color:#eabf68;font-size:14px}
+.imp-card-b{display:flex;flex-wrap:wrap;gap:8px}.imp-card-b .btn{flex:1 1 180px}
+.imp-ov{position:fixed;inset:0;z-index:10600;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px}
+.imp-box{width:min(760px,100%);height:min(900px,100%);max-height:100%;border-radius:20px;background:var(--panel,#221d19);border:1px solid var(--line,#3a3128);color:var(--txt,#f5efe6);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px #000c}
+.imp-h{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--line,#3a3128);font-size:16px}
+.imp-h button{background:none;border:0;color:inherit;font-size:20px;padding:4px 8px;cursor:pointer}
+.imp-body{flex:1;min-height:0;overflow:auto;padding:12px 16px 18px;display:flex;flex-direction:column;gap:8px}
+.imp-foot{padding:10px 14px;border-top:1px solid var(--line,#3a3128);display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;background:var(--panel2,#2a241f)}
+.imp-foot .btn{flex:1 1 auto}.imp-sum{flex:1 0 100%;font-size:13px;color:var(--mut,#a89d90)}.imp-acts{display:flex;gap:8px;flex:1 0 100%;flex-wrap:wrap}.imp-acts .btn{flex:1 1 110px}
+.imp-hint{margin:0;color:var(--mut,#a89d90);font-size:14px}
+#imp_ta{width:100%;box-sizing:border-box;min-height:46dvh;border-radius:12px;border:1px solid var(--line,#3a3128);background:#0003;color:inherit;padding:10px;font:14px/1.45 system-ui;resize:vertical}
+.imp-warn{border:1px solid #d9a63a;background:rgba(234,191,104,.12);border-radius:12px;padding:9px 11px;font-size:13px;display:flex;flex-direction:column;gap:3px}.imp-warn b{color:#eabf68}
+.imp-sec{margin-top:8px;font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#eabf68}
+.imp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.imp-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut,#a89d90);min-width:0}.imp-f.wide{grid-column:1/-1}
+.imp-in{width:100%;box-sizing:border-box;min-width:0;border-radius:10px;border:1px solid var(--line,#3a3128);background:#0003;color:var(--txt,#f5efe6);padding:9px 10px;font:15px system-ui}
+.imp-new{font-size:11px;color:#eabf68}
+.imp-chips{display:flex;flex-wrap:wrap;gap:6px}.imp-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#3a3128);background:var(--panel2,#2a241f);border-radius:999px;padding:4px 4px 4px 11px;font-size:13px}
+.imp-chip button{background:none;border:0;color:inherit;font-size:16px;line-height:1;padding:2px 7px;cursor:pointer;opacity:.7}
+.imp-chip.new{border-color:#eabf68;background:rgba(234,191,104,.14)}.imp-chip.new:after{content:'neu';order:-1;font-size:10px;font-weight:700;background:#eabf68;color:#1b1409;border-radius:6px;padding:1px 5px;margin-right:2px}
+.imp-note{font-size:12.5px;color:var(--mut,#a89d90)}.imp-empty{color:var(--mut,#a89d90);font-size:13px}
+.imp-g{border:1px solid var(--line,#3a3128);border-radius:12px;padding:8px 10px;background:var(--panel2,#2a241f)}.imp-gh{font-weight:700;margin-bottom:3px}
+.imp-g ul,.imp-st ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.imp-g li{display:grid;grid-template-columns:86px 1fr;gap:8px;font-size:14px}.imp-am{color:#eabf68;font-weight:600}.imp-am.none{color:var(--mut,#a89d90);font-weight:400}
+.imp-st{border:1px solid var(--line,#3a3128);border-radius:12px;padding:9px 10px;background:var(--panel2,#2a241f);display:flex;flex-direction:column;gap:6px}.imp-st.warn{border-color:#d9a63a}
+.imp-st-h{display:flex;align-items:center;gap:8px}.imp-n{flex:0 0 26px;height:26px;border-radius:50%;background:#eabf68;color:#1b1409;font-weight:700;display:grid;place-items:center;font-size:13px}
+.imp-sti{font-weight:700}
+.imp-st li{font-size:14px;line-height:1.4;padding-left:14px;position:relative}.imp-st li:before{content:'–';position:absolute;left:2px;color:var(--mut,#a89d90)}
+.imp-st-x{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.imp-tm,.imp-ig{font-size:12px;border-radius:999px;padding:3px 9px}.imp-tm{background:#eabf68;color:#1b1409;font-weight:700}.imp-ig{border:1px solid var(--line,#3a3128)}
+.imp-tip{flex:1 0 100%;font-size:13px;color:var(--mut,#a89d90)}
+@media(max-width:700px){.imp-ov{padding:0}.imp-box{height:100%;width:100%;border-radius:0;border:0}}
+`;document.head.appendChild(st)})();
+
 /* Rezeptseite 3: Nährwerte aus den Zutaten berechnen und ins Tagebuch eintragen */
 function trRecipePanel(r){
  if(!trReady)return '';
