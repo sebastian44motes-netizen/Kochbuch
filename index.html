@@ -4958,8 +4958,9 @@ function impNutParse(v){
 function impUnitName(l){const x=String(l||'').trim().toLocaleLowerCase('de-DE');if(!x||/^(portionen?|personen?)$/.test(x))return '';if(/^(g|gramm)$/.test(x))return 'Gramm';if(/^(ml|milliliter)$/.test(x))return 'ml';if(/^(l|liter)$/.test(x))return 'Liter';if(/^(stück|stk\.?|stücke)$/.test(x))return 'Stück';return String(l).trim().slice(0,20)}
 function impNum(a){const m=String(a||'').match(/^\s*(\d+(?:[.,]\d+)?|[½¼¾⅓⅔⅛])(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(.*)$/);if(!m)return null;const F={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3,'⅛':.125};const v=F[m[1]]!==undefined?F[m[1]]:numC(m[1]);return Number.isFinite(v)?{v,u:m[2].trim().toLocaleLowerCase('de-DE')}:null}
 /* Satz zum Speichern: Mengen in {…} entfernen, Zeitbereiche → hinterer Wert */
-function impSentSave(raw){return String(raw||'').replace(/\s*\{[^}]*\}/g,'').replace(IMP_RANGE,'$2$3').replace(/\s+([.,;:!?])/g,'$1').replace(/\s+/g,' ').trim()}
-function impSentHtml(raw){return esc(raw).replace(IMP_RANGE,'<span class="imp-rg"><s>$1-</s>$2</span>$3').replace(/\{([^}]*)\}/g,'<mark class="imp-am2">$1</mark>')}
+function impTN(t){return String(t||'').replace(/(\d)\s*(minuten|minute|min)(?![a-zäöüß])/gi,'$1 min').replace(/(\d)\s*(sekunden|sekunde|sec)(?![a-zäöüß])/gi,'$1 sek').replace(/(\d)\s*(stunden|stunde|std)(?![a-zäöüß])/gi,'$1 h')}
+function impSentSave(raw){return impTN(String(raw||'').replace(/\s*\{[^}]*\}/g,'').replace(IMP_RANGE,'$2$3').replace(/\s+([.,;:!?])/g,'$1').replace(/\s+/g,' ').trim())}
+function impSentHtml(raw){return esc(impTN(raw)).replace(IMP_RANGE,'<span class="imp-rg"><s>$1-</s>$2</span>$3').replace(/\{([^}]*)\}/g,'<mark class="imp-am2">$1</mark>')}
 function impAutoTm(st){const re=/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:sek(?:unden?)?|min(?:uten?)?|std\.?|stunden?|h)(?![a-zäöüß])(?:\s*(?:und\s*)?\d+\s*min(?:uten?)?(?![a-zäöüß]))?/gi;(st.sents||[]).forEach(t=>{let m;re.lastIndex=0;while((m=re.exec(String(t).replace(/\{[^}]*\}/g,'')))){const d=impDur(m[0]);if(!d||!d.ok||!(d.s>0))continue;if(st.tm.some(x=>x.s===d.s))continue;if(st.tm.length>=4)return;st.tm.push({s:d.s,n:String(st.title||'').slice(0,30)})}})}
 function impParse(raw){
  const lines=impClean(raw).split('\n'),W=[],rec={t:'',srv:0,srvLabel:'',time:0,c:'',tags:[],utensils:[],nut:null,note:'',img:'',ingG:[],steps:[]};
