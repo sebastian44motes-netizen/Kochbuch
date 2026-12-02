@@ -5329,6 +5329,7 @@ async function loadApi(){if(S.api)return S.api;if(window.__kbSyncAdapter){S.api=
       else if(val.length>CH){const n=Math.ceil(val.length/CH);for(let i=0;i<n;i++)b.set(F.doc(db,'users',uid,'kbchunks',key+'__'+i),{c:val.slice(i*CH,(i+1)*CH)});b.set(r,{n,t,d:device})}
       else b.set(r,{v:val,t,d:device});await b.commit()},
     chunks:async(uid,key,n)=>{const parts=await Promise.all(Array.from({length:n},(_,i)=>F.getDoc(F.doc(db,'users',uid,'kbchunks',key+'__'+i))));return parts.map(p=>(p.data()||{}).c||'').join('')},
+    allRecs:async uid=>{const a=await F.getDocs(rec(uid));return a.docs.map(d=>({id:d.id,data:d.data()}))},
     hasData:async uid=>{const a=await F.getDocs(F.query(rec(uid),F.limit(1)));if(!a.empty)return true;const b=await F.getDocs(F.query(kv(uid),F.limit(1)));return !b.empty},
     putRecs:async(uid,list)=>{for(let i=0;i<list.length;i+=400){const b=F.writeBatch(db);list.slice(i,i+400).forEach(x=>b.set(F.doc(rec(uid),x.id),x.v==null?{del:true,t:x.t,d:device}:{v:x.v,t:x.t,d:device}));await b.commit()}}};
   return S.api}
@@ -5380,10 +5381,16 @@ docs.forEach(d=>seen(d.data.t));const all=docs.map(recFromDoc);
       await applyRecs(all.filter(x=>x.v!=null).concat(gone.map(g=>({...g,local:true}))));Object.keys(rmeta).forEach(id=>{if(gone.find(g=>g.id===id))delete rmeta[id]});saveR()}
     else if(choice==='upload'){const m=localSigs();const cloudIds=all.map(x=>x.id);m.forEach((sig,id)=>{rmeta[id]=[hash(sig),tick()];S.rdirty.add(id)});cloudIds.forEach(id=>{if(!m.has(id)){rmeta[id]=['-',tick()];S.rdirty.add(id)}});saveR()}
     else{const take=all.filter(x=>x.t>((rmeta[x.id]||[0,0])[1]));await applyRecs(take)}
-    recReady=true;ready();return}
+    recReady=true;ready();if(choice==='cloud'||choice==='merge')setTimeout(()=>pullAll().catch(()=>{}),1500);return}
   const take=all.filter(x=>x.d!==device&&x.t>((rmeta[x.id]||[0,0])[1]));
   if(take.length){if(busyUser()){S.waitRecs=(S.waitRecs||[]).concat(take);waitApply()}else await applyRecs(take);S.last=Date.now();state.last=S.last;saveState()}paint()}
 function waitApply(){if(busyUser()){setTimeout(waitApply,1500);return}const t=S.waitRecs||[];S.waitRecs=[];applyRecs(t)}
+/* Alle Rezepte direkt vom Server holen und fehlende oder abweichende übernehmen */
+async function pullAll(){if(!S.user||!S.api.allRecs)return;await dbReady();setStatus('busy','Holt alle Rezepte …');
+  const docs=await S.api.allRecs(S.user.uid);docs.forEach(d=>seen(d.data.t));const m=localSigs();
+  const take=docs.map(recFromDoc).filter(x=>x.v!=null?m.get(x.id)!==x.v:(m.has(x.id)&&x.t>((rmeta[x.id]||[0,0])[1])));
+  S.cloudCount=docs.filter(d=>!d.data.del&&d.id!==PLAN).length;
+  if(take.length)await applyRecs(take);S.last=Date.now();state.last=S.last;saveState();setStatus('on','');return take.length}
 function dbReady(){return new Promise(res=>{const c=()=>{if(hasDB())res();else setTimeout(c,300)};c()})}
 function afterInit(){if(!S.ready){setTimeout(afterInit,500);return}if(S.reloadAfterInit){S.reloadAfterInit=false;setTimeout(()=>{flush().then(reloadSoon)},800)}}
 function ready(){if(!kvReady||!recReady)return;if(initChoice){state.init=S.user.uid;saveState()}S.ready=true;
@@ -5432,7 +5439,7 @@ function cardHtml(){const H='<h2><span>☁️</span> Sync zwischen Geräten</h2>
   const t=S.last?new Date(S.last).toLocaleString('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   const dot=S.status==='err'?'err':S.status==='busy'||!S.ready?'busy':'on';const line=S.msg||(!S.ready?'Verbindet …':'Aktiv'+(t?' · zuletzt '+t:''));const miss=missing();
   return H+'<div class="kbs-status"><span class="kbs-dot '+dot+'" aria-hidden="true"></span><div><b>'+esc(S.user.email||S.user.name)+'</b><small>'+esc(line)+'</small></div></div>'+
-   '<p class="set-note">Änderungen an Rezepten erscheinen nach wenigen Sekunden auf deinen anderen Geräten. Bilder werden nicht übertragen.'+(miss?' Auf diesem Gerät '+(miss===1?'fehlt noch <b>1</b> Bild':'fehlen noch <b>'+miss.toLocaleString('de-DE')+'</b> Bilder')+'. Hol sie dir mit „Bilder aus Backup“ und der Sicherungsdatei des anderen Geräts.':'')+'</p>'+
+   '<p class="set-note">Rezepte hier: <b>'+(hasDB()?R.length:0).toLocaleString('de-DE')+'</b>'+(S.cloudCount!=null?' · in der Cloud: <b>'+S.cloudCount.toLocaleString('de-DE')+'</b>':'')+'</p><p class="set-note">Änderungen an Rezepten erscheinen nach wenigen Sekunden auf deinen anderen Geräten. Bilder werden nicht übertragen.'+(miss?' Auf diesem Gerät '+(miss===1?'fehlt noch <b>1</b> Bild':'fehlen noch <b>'+miss.toLocaleString('de-DE')+'</b> Bilder')+'. Hol sie dir mit „Bilder aus Backup“ und der Sicherungsdatei des anderen Geräts.':'')+'</p>'+
    '<div class="kbs-btns"><label>🖼️ Bilder aus Backup<input type="file" accept=".json,application/json" multiple data-kbs-img></label><button type="button" data-kbs="now">Jetzt abgleichen</button><button type="button" data-kbs="out">Abmelden</button></div><p class="set-status" id="kbsImgStatus" role="status"></p>'}
 let lastHtml='';
 function paint(){const c=document.getElementById('kbSyncCard');if(!c)return;const h=cardHtml();if(h!==lastHtml||!c.firstChild){if(c.contains(document.activeElement)&&h===lastHtml)return;const st=(c.querySelector('#kbsImgStatus')||{}).textContent||'';lastHtml=h;c.innerHTML=h;const s2=c.querySelector('#kbsImgStatus');if(s2&&st)s2.textContent=st}}
@@ -5442,7 +5449,7 @@ document.addEventListener('change',e=>{const i=e.target.closest&&e.target.closes
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-kbs]');if(!b)return;e.preventDefault();const a=b.dataset.kbs;
   if(a==='in'){S.err='';setStatus('busy','');try{await loadApi();await S.api.signIn()}catch(err){S.err=(err&&err.code==='auth/unauthorized-domain')?'Diese Adresse ist in Firebase noch nicht freigegeben.':(err&&err.code==='auth/popup-closed-by-user')?'':'Anmeldung fehlgeschlagen: '+(err&&(err.code||err.message)||err);setStatus('off','')}}
   else if(a==='out'){if(!confirm('Abmelden? Die Rezepte bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.'))return;try{await S.api.signOut()}catch(err){}}
-  else if(a==='now'){stop();state.since=0;saveState();start()}},true);
+  else if(a==='now'){b.disabled=true;try{const n=await pullAll();stop();state.since=Math.max(0,clock-86400000);saveState();start();toast(n?n+' Rezepte aktualisiert.':'Alles auf dem neuesten Stand.')}catch(err){console.error(err);setStatus('err','Abgleich fehlgeschlagen: '+(err&&(err.code||err.message)||err))}}},true);
 
 /* ---------- Start ---------- */
 function stop(){S.unsubs.forEach(u=>{try{u()}catch(e){}});S.unsubs=[];S.ready=false;firstKv=true;firstRec=true;kvReady=false;recReady=false;initP=null;initChoice=null}
