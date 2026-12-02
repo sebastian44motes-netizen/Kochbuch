@@ -5354,6 +5354,64 @@ html.imp-lock,html.imp-lock body{overflow:hidden}
 @media(max-width:700px){.imp-ov{padding:0}.imp-box{height:100%;width:100%;border-radius:0;border:0}.imp-nut{grid-template-columns:1fr 1fr}}
 `;document.head.appendChild(st)})();
 
+/* ===== Rettungskopie: Text-Sicherung der Rezepte im Gerät (zusätzlich zu den Backup-Dateien) ===== */
+const RS_DB='kochbuch_rescue_v1';
+function rsOpen(){return new Promise((res,rej)=>{try{const q=indexedDB.open(RS_DB,1);q.onupgradeneeded=()=>{q.result.createObjectStore('snaps',{keyPath:'t'})};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})}
+const rsAll=db=>new Promise((res,rej)=>{const q=db.transaction('snaps','readonly').objectStore('snaps').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)});
+let rsLastSum='';
+async function rsSnapshot(){
+ try{
+  if(!recipeDbReady||!R.length)return;
+  const sigs=[...recipeSignatures.values()];if(!sigs.length)return;
+  const sum=sigs.length+':'+sigs.reduce((a,s)=>a+s.length,0);if(sum===rsLastSum)return;
+  const db=await rsOpen(),all=await rsAll(db),maxN=all.reduce((a,s)=>Math.max(a,s.n),0);
+  /* Keine Kopie von einem „leeren“ Zustand machen, sonst überschreibt er die guten Stände */
+  if(maxN>=8&&sigs.length<maxN*0.6){rsLastSum=sum;db.close();return}
+  const last=all.sort((a,b)=>a.t-b.t).pop();if(last&&Date.now()-last.t<20*60*1000){db.close();return}
+  const snap={t:Date.now(),n:sigs.length,recs:sigs};
+  await new Promise((res,rej)=>{const tx=db.transaction('snaps','readwrite');tx.objectStore('snaps').put(snap);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});
+  const keep=new Set(all.concat([snap]).sort((a,b)=>b.t-a.t).slice(0,5).map(s=>s.t));
+  const big=all.concat([snap]).reduce((a,s)=>(!a||s.n>a.n)?s:a,null);if(big)keep.add(big.t);
+  const old=all.filter(s=>!keep.has(s.t));
+  if(old.length)await new Promise(res=>{const tx=db.transaction('snaps','readwrite');old.forEach(s=>tx.objectStore('snaps').delete(s.t));tx.oncomplete=res;tx.onerror=res});
+  rsLastSum=sum;db.close();
+ }catch(e){}
+}
+setTimeout(rsSnapshot,12000);setInterval(rsSnapshot,5*60*1000);
+async function rsList(){try{const db=await rsOpen(),a=await rsAll(db);db.close();return a.sort((x,y)=>y.t-x.t)}catch(e){return []}}
+async function rsRestore(t){
+ const db=await rsOpen(),all=await rsAll(db);db.close();const s=all.find(x=>x.t===t);if(!s)return 0;
+ const have=new Set(R.map(r=>String(r.id)));let n=0;
+ s.recs.forEach(sig=>{try{const r=JSON.parse(sig);if(!r||!r.id||have.has(String(r.id)))return;
+  const live=mapStrings(r,x=>x.startsWith('kbimg:')?(imageUrlByToken.get(x)||(window.kbMissImg?window.kbMissImg(x):'')):x);R.push(live);have.add(String(r.id));n++}catch(e){}});
+ if(n){save();try{render()}catch(e){}}
+ return n;
+}
+function rsCardHtml(list){
+ const f=t=>new Date(t).toLocaleString('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ return `<div class="set-card" id="rs-card"><h2><span>🛟</span> Rettungskopie</h2><p class="set-note">Die App legt auf diesem Gerät selbst regelmäßig eine Text-Kopie deiner Rezepte an (ohne Bilder). Fehlen Rezepte, kannst du sie hier zurückholen. Das ersetzt keine Backup-Datei.</p>${list.length?`<div class="rs-list">${list.map(s=>`<div class="rs-row"><span>${esc(f(s.t))} · <b>${s.n}</b> Rezepte</span><button type="button" class="btn" data-rs-restore="${s.t}">Fehlende zurückholen</button></div>`).join('')}</div><p id="rs-status" class="set-status" role="status"></p>`:'<p class="set-note">Noch keine Kopie vorhanden. Sie entsteht automatisch nach dem Start.</p>'}</div>`;
+}
+async function rsInject(){
+ if(document.getElementById('rs-card'))return;
+ const h=[...document.querySelectorAll('.set-card h2')].find(x=>/Backup einspielen/.test(x.textContent));if(!h)return;
+ const card=h.closest('.set-card');if(!card)return;
+ const list=await rsList();if(document.getElementById('rs-card'))return;card.insertAdjacentHTML('afterend',rsCardHtml(list));
+}
+setInterval(()=>{try{rsInject()}catch(e){}},1500);
+document.addEventListener('click',async e=>{
+ const b=e.target.closest&&e.target.closest('[data-rs-restore]');if(!b)return;e.preventDefault();
+ const st=document.getElementById('rs-status');if(st)st.textContent='Hole Rezepte zurück …';
+ const n=await rsRestore(Number(b.dataset.rsRestore));if(st)st.textContent=n?`${n} Rezepte zurückgeholt.`:'Nichts zurückzuholen: Alle Rezepte aus dieser Kopie sind schon da.';
+ const c=document.getElementById('rs-card');if(c)c.remove();
+});
+(function(){const st=document.createElement('style');st.textContent=`
+.rs-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}.rs-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#kbGuard{position:fixed;left:10px;right:10px;bottom:10px;z-index:10900;background:#121828;border:1px solid #eabf68;color:#eef1f8;border-radius:18px;padding:14px;box-shadow:0 18px 60px #000d;display:flex;flex-direction:column;gap:10px;max-width:560px;margin:0 auto}
+#kbGuard b.t{color:#eabf68;font-size:15px}#kbGuard p{margin:0;font-size:14px;line-height:1.45}
+#kbGuard .gb{display:flex;gap:8px;flex-wrap:wrap}#kbGuard button{flex:1 1 150px;border-radius:12px;border:1px solid #3b4668;background:#1a2238;color:#eef1f8;padding:11px 12px;font:600 14px system-ui;cursor:pointer}
+#kbGuard button.p{background:linear-gradient(135deg,#f4d58a,#d9a94a);color:#1b1409;border:0}
+`;document.head.appendChild(st)})();
+
 /* Rezeptseite 3: Nährwerte aus den Zutaten berechnen und ins Tagebuch eintragen */
 function trRecipePanel(r){
  if(!trReady)return '';
@@ -5741,8 +5799,19 @@ function localSigs(){const m=new Map();try{recipeSignatures.forEach((sig,k)=>m.s
 async function scan(){if(!S.ready||!hasDB()||S.applying)return;try{await recipeDbQueue}catch(e){}
   const m=localSigs();let n=0;
   m.forEach((sig,id)=>{const h=hash(sig),r=rmeta[id];if(!r||r[0]!==h){rmeta[id]=[h,tick()];S.rdirty.add(id);n++}});
-  Object.keys(rmeta).forEach(id=>{if(!m.has(id)&&rmeta[id][0]!=='-'){rmeta[id]=['-',tick()];S.rdirty.add(id);n++}});
+  const gone=Object.keys(rmeta).filter(id=>id!==PLAN&&!m.has(id)&&rmeta[id][0]!=='-'),live=Object.keys(rmeta).filter(id=>id!==PLAN&&rmeta[id][0]!=='-').length;
+  if(gone.length>=4&&gone.length>=live*0.25){S.guard=gone;guardShow(gone.length,live)}
+  else{S.guard=null;guardHide();gone.forEach(id=>{rmeta[id]=['-',tick()];S.rdirty.add(id);n++})}
   if(n){saveR();schedule()}}
+/* Schutz: fehlen auf einmal viele Rezepte, wird NICHTS gelöscht, sondern gefragt */
+function guardHide(){const g=document.getElementById('kbGuard');if(g)g.remove()}
+function guardShow(n,live){
+ if(document.getElementById('kbGuard'))return;const g=document.createElement('div');g.id='kbGuard';g.setAttribute('role','alertdialog');
+ g.innerHTML='<b class="t">Achtung: '+n+' von '+live+' Rezepten fehlen auf diesem Gerät</b><p>In der Cloud sind sie noch da. Wurde der Browser-Speicher geleert oder die App neu installiert? <b>Es wird nichts gelöscht, solange du nicht entscheidest.</b></p><div class="gb"><button type="button" class="p" data-g="restore">Aus der Cloud zurückholen</button><button type="button" data-g="delete">Wirklich überall löschen</button></div><p id="kbGuardMsg"></p>';
+ g.addEventListener('click',async e=>{const b=e.target.closest('[data-g]');if(!b)return;const ids=(S.guard||[]).slice(),msg=g.querySelector('#kbGuardMsg');
+  if(b.dataset.g==='restore'){msg.textContent='Hole Rezepte aus der Cloud …';ids.forEach(id=>{delete rmeta[id]});saveR();S.guard=null;try{await pullAll()}catch(x){}guardHide()}
+  else if(b.dataset.g==='delete'){if(!confirm('Wirklich '+ids.length+' Rezepte auf ALLEN deinen Geräten und in der Cloud löschen? Das lässt sich nur mit einer Backup-Datei rückgängig machen.'))return;ids.forEach(id=>{rmeta[id]=['-',tick()];S.rdirty.add(id)});saveR();S.guard=null;guardHide();schedule()}});
+ document.body.appendChild(g)}
 setInterval(()=>{if(!S.pendingReload)scan()},2500);
 
 /* ---------- Firebase ---------- */
@@ -5840,10 +5909,11 @@ function ready(){if(!kvReady||!recReady)return;if(initChoice){state.init=S.user.
 let initP=null;
 function init(){if(initP)return initP;initP=(async()=>{if(state.init===S.user.uid)return 'merge';
   const api=S.api;let cloudHas=false;try{cloudHas=await api.hasData(S.user.uid)}catch(e){cloudHas=true}
-  initChoice=cloudHas?await ask():'upload';return initChoice})();return initP}
-function ask(){return new Promise(res=>{const w=document.createElement('div');w.id='kbSyncAsk';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');
-  w.innerHTML='<div><h3>Welche Rezepte sollen gelten?</h3><button type="button" data-c="cloud"><b>☁️ Rezepte aus der Cloud übernehmen</b><small>Empfohlen, wenn du schon auf einem anderen Gerät angemeldet bist. Ersetzt die Rezepte auf diesem Gerät. Bilder bleiben, wo sie sind.</small></button><button type="button" data-c="upload"><b>📱 Rezepte von diesem Gerät hochladen</b><small>Ersetzt die Rezepte in der Cloud und auf allen anderen Geräten.</small></button></div>';
-  w.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;w.remove();res(b.dataset.c)});document.body.appendChild(w);const f=w.querySelector('button');f&&f.focus()})}
+  let cn=0;if(cloudHas){try{await dbReady();const dd=await api.allRecs(S.user.uid);cn=dd.filter(x=>!x.data.del&&x.id!==PLAN_DOC).length}catch(e){cn=0}}
+  initChoice=cloudHas?await ask(cn,R.length):'upload';return initChoice})();return initP}
+function ask(cn,ln){return new Promise(res=>{const w=document.createElement('div');w.id='kbSyncAsk';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');
+  w.innerHTML='<div><h3>Welche Rezepte sollen gelten?</h3><p style="margin:0 0 8px;font-size:14px">In der Cloud: <b>'+cn+'</b> Rezepte · auf diesem Gerät: <b>'+ln+'</b> Rezepte</p><button type="button" data-c="cloud"><b>☁️ Rezepte aus der Cloud übernehmen</b><small>Empfohlen, wenn du schon auf einem anderen Gerät angemeldet bist. Ersetzt die Rezepte auf diesem Gerät. Bilder bleiben, wo sie sind.</small></button><button type="button" data-c="upload"><b>📱 Rezepte von diesem Gerät hochladen</b><small>Ersetzt die Rezepte in der Cloud und auf allen anderen Geräten.</small></button></div>';
+  w.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;if(c==='upload'&&cn>ln&&!confirm('ACHTUNG: In der Cloud sind '+cn+' Rezepte, auf diesem Gerät nur '+ln+'. Hochladen löscht '+(cn-ln)+' Rezepte in der Cloud und auf allen deinen Geräten. Wirklich hochladen?'))return;if(c==='cloud'&&ln>cn&&!confirm('ACHTUNG: Dieses Gerät hat '+ln+' Rezepte, die Cloud nur '+cn+'. Übernehmen löscht hier '+(ln-cn)+' Rezepte. Wirklich übernehmen?'))return;w.remove();res(c)});document.body.appendChild(w);const f=w.querySelector('button');f&&f.focus()})}
 function busyUser(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='radio'&&a.type!=='checkbox'&&a.type!=='file')||(typeof cook!=='undefined'&&!!cook)}
 function reloadSoon(){S.pendingReload=true;toast('Neue Daten vom anderen Gerät.',true);waitIdle()}
 function waitIdle(){if(!S.pendingReload)return;if(busyUser()||document.visibilityState!=='visible'){setTimeout(waitIdle,1500);return}setTimeout(()=>{if(S.pendingReload&&!busyUser()){try{sessionStorage.setItem('kbsync_reloaded','1')}catch(e){}location.reload()}else waitIdle()},1200)}
