@@ -5284,7 +5284,7 @@ let clock=Math.max(state.clock||0,0);
 function seen(t){t=Number(t)||0;if(t>clock){clock=t;state.clock=clock;saveState()}}
 function tick(){clock=Math.max(Date.now(),clock+1);state.clock=clock;saveState();return clock}
 let lastAct=0;['pointerdown','keydown','input','change','touchstart'].forEach(ev=>window.addEventListener(ev,()=>{lastAct=Date.now()},true));const byUser=()=>Date.now()-lastAct<8000;
-const S={user:null,status:'off',msg:'',last:state.last||0,ready:false,api:null,unsubs:[],applying:false,dirty:new Set(),rdirty:new Set(),timer:0,pendingReload:false,err:''};
+const S={user:null,status:'off',msg:'',last:state.last||0,ready:false,api:null,unsubs:[],applying:false,dirty:new Set(),rdirty:new Set(),tdirty:new Set(),tapplying:false,timer:0,pendingReload:false,err:''};
 const hash=s=>{let h1=0x811c9dc5,h2=0x9e3779b9;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1^=c;h1=Math.imul(h1,16777619);h2=Math.imul(h2^c,2246822519);h2^=h2>>>13}return (h1>>>0).toString(36)+(h2>>>0).toString(36)+s.length.toString(36)};
 const docId=id=>'r_'+encodeURIComponent(String(id)).replace(/\./g,'%2E');
 const idOf=d=>decodeURIComponent(d.slice(2));
@@ -5302,7 +5302,7 @@ Storage.prototype.setItem=function(k,v){const before=this===LS?LS.getItem(k):nul
 Storage.prototype.removeItem=function(k){const had=this===LS&&LS.getItem(k)!==null;rawRemove.call(this,k);
   if(this===LS&&!S.applying&&synced(k)&&had){if(S.ready){kmeta[k]=tick();saveK();queue(k)}else if(byUser()||(!S.user&&state.init==null)){kmeta[k]=tick();saveK()}}};
 function queue(k){S.dirty.add(k);schedule()}
-function savePending(){state.pr=[...S.rdirty];state.pk=[...S.dirty];saveState()}
+function savePending(){state.pr=[...S.rdirty];state.pk=[...S.dirty];state.pt=[...S.tdirty];saveState()}
 function schedule(){savePending();clearTimeout(S.timer);S.timer=setTimeout(flush,1500);paint()}
 
 /* ---------- Rezepte: Änderungen erkennen ---------- */
@@ -5319,7 +5319,7 @@ setInterval(()=>{if(!S.pendingReload)scan()},2500);
 async function loadApi(){if(S.api)return S.api;if(window.__kbSyncAdapter){S.api=window.__kbSyncAdapter;return S.api}
   const [{initializeApp},A,F]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
   const app=initializeApp(CONFIG,'kochbuch');const auth=A.getAuth(app);const db=F.getFirestore(app);
-  const CH=700000;const kv=uid=>F.collection(db,'users',uid,'kbkv'),rec=uid=>F.collection(db,'users',uid,'kbrec');
+  const CH=700000;const kv=uid=>F.collection(db,'users',uid,'kbkv'),rec=uid=>F.collection(db,'users',uid,'kbrec'),tr=uid=>F.collection(db,'users',uid,'kbtr');
   S.api={
     onUser:cb=>A.onAuthStateChanged(auth,u=>cb(u?{uid:u.uid,name:u.displayName||'',email:u.email||''}:null)),
     signIn:async()=>{const p=new A.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});try{await A.signInWithPopup(auth,p)}catch(e){if(e&&/popup-blocked|operation-not-supported|popup-closed-by-browser/.test(e.code||''))await A.signInWithRedirect(auth,p);else throw e}},
@@ -5330,18 +5330,23 @@ async function loadApi(){if(S.api)return S.api;if(window.__kbSyncAdapter){S.api=
       else if(val.length>CH){const n=Math.ceil(val.length/CH);for(let i=0;i<n;i++)b.set(F.doc(db,'users',uid,'kbchunks',key+'__'+i),{c:val.slice(i*CH,(i+1)*CH)});b.set(r,{n,t,d:device})}
       else b.set(r,{v:val,t,d:device});await b.commit()},
     chunks:async(uid,key,n)=>{const parts=await Promise.all(Array.from({length:n},(_,i)=>F.getDoc(F.doc(db,'users',uid,'kbchunks',key+'__'+i))));return parts.map(p=>(p.data()||{}).c||'').join('')},
+    listenTr:(uid,since,cb,onErr)=>F.onSnapshot(since>0?F.query(tr(uid),F.where('t','>',since)):tr(uid),s=>cb(s.docs.map(d=>({id:d.id,data:d.data()})),s.metadata.fromCache),onErr),
+    allTr:async uid=>{const a=await F.getDocs(tr(uid));return a.docs.map(d=>({id:d.id,data:d.data()}))},
+    putTr:async(uid,list)=>{let i=0;while(i<list.length){const b=F.writeBatch(db);let n=0,bytes=0;while(i<list.length&&n<300&&(n===0||bytes+(list[i].v||'').length<4000000)){const x=list[i];b.set(F.doc(tr(uid),x.id),x.v==null?{del:true,t:x.t,d:device}:{v:x.v,t:x.t,d:device});bytes+=(x.v||'').length;n++;i++}await b.commit()}},
     allRecs:async uid=>{const a=await F.getDocs(rec(uid));return a.docs.map(d=>({id:d.id,data:d.data()}))},
     hasData:async uid=>{const a=await F.getDocs(F.query(rec(uid),F.limit(1)));if(!a.empty)return true;const b=await F.getDocs(F.query(kv(uid),F.limit(1)));return !b.empty},
     putRecs:async(uid,list)=>{let i=0;while(i<list.length){const b=F.writeBatch(db);let n=0,bytes=0;while(i<list.length&&n<300&&(n===0||bytes+(list[i].v||'').length<4000000)){const x=list[i];b.set(F.doc(rec(uid),x.id),x.v==null?{del:true,t:x.t,d:device}:{v:x.v,t:x.t,d:device});bytes+=(x.v||'').length;n++;i++}await b.commit()}}};
   return S.api}
 
-async function flush(){if(!S.user||!S.ready)return;if(!S.dirty.size&&!S.rdirty.size){paint();return}
-  const keys=[...S.dirty],rids=[...S.rdirty];S.dirty.clear();S.rdirty.clear();setStatus('busy','Speichert …');
+async function flush(){if(!S.user||!S.ready)return;if(!S.dirty.size&&!S.rdirty.size&&!S.tdirty.size){paint();return}
+  const keys=[...S.dirty],rids=[...S.rdirty],tids=[...S.tdirty];S.dirty.clear();S.rdirty.clear();S.tdirty.clear();setStatus('busy','Speichert …');
   try{for(const k of keys)await S.api.putKv(S.user.uid,k,LS.getItem(k),kmeta[k]||tick());
     if(rids.length){const m=localSigs();const list=rids.map(id=>{const sig=m.get(id);return {id:id===PLAN?PLAN_DOC:docId(id),v:sig==null?null:sig,t:(rmeta[id]||[0,tick()])[1]}}).filter(x=>x.v==null||x.v.length<900000);await S.api.putRecs(S.user.uid,list)}
+    if(tids.length){const m=trItems();const list=tids.map(k=>{const v=m.get(k);return {id:tDoc(k),v:v==null?null:v,t:(tmeta[k]||[0,tick()])[1]}}).filter(x=>x.v==null||x.v.length<900000);await S.api.putTr(S.user.uid,list)}
+    if(!S.rdirty.size&&!S.tdirty.size){try{if(S.cloudCount!=null&&hasDB())S.cloudCount=R.length;if(S.trCloud&&trOk())S.trCloud={f:TRF.length,d:TRD.length}}catch(e){}}
     S.last=Date.now();state.last=S.last;savePending();setStatus('on','')}
-  catch(e){console.error('Kochbuch-Sync:',e);keys.forEach(k=>S.dirty.add(k));rids.forEach(k=>S.rdirty.add(k));savePending();setStatus('err','Speichern fehlgeschlagen ('+(e&&(e.code||e.message)||e)+'). Neuer Versuch folgt.');setTimeout(()=>{if(S.rdirty.size||S.dirty.size)flush()},30000)}}
-window.addEventListener('online',()=>{if(S.dirty.size||S.rdirty.size)flush()});
+  catch(e){console.error('Kochbuch-Sync:',e);keys.forEach(k=>S.dirty.add(k));rids.forEach(k=>S.rdirty.add(k));tids.forEach(k=>S.tdirty.add(k));savePending();setStatus('err','Speichern fehlgeschlagen ('+(e&&(e.code||e.message)||e)+'). Neuer Versuch folgt.');setTimeout(()=>{if(S.rdirty.size||S.dirty.size||S.tdirty.size)flush()},30000)}}
+window.addEventListener('online',()=>{if(S.dirty.size||S.rdirty.size||S.tdirty.size)flush()});
 
 /* ---------- Daten aus der Cloud übernehmen ---------- */
 async function kvValue(d){if(d.data.del)return null;if(d.data.n)return await S.api.chunks(S.user.uid,d.id,d.data.n);return d.data.v}
@@ -5357,7 +5362,7 @@ async function applyRecs(list){if(!list.length||!hasDB())return 0;try{await reci
       if(x.v==null){if(pos>=0)R.splice(pos,1);recipeSignatures.delete(x.id);rmeta[x.id]=['-',x.t]}
       else{const r=JSON.parse(x.v);const live=toLive(r);if(pos>=0)R[pos]=live;else R.push(live);recipeSignatures.set(x.id,x.v);rmeta[x.id]=[hash(x.v),x.t]}n++});
     saveR()}catch(e){console.error('Kochbuch-Sync:',e)}
-  S.applying=false;
+  S.applying=false;try{if(S.cloudCount!=null)S.cloudCount=R.length}catch(e){}
   if(n){try{if(!busyUser())render();else S.renderLater=true}catch(e){}}
   return n}
 function recFromDoc(d){const id=d.id===PLAN_DOC?PLAN:idOf(d.id);return {id,v:d.data.del?null:d.data.v,t:d.data.t||0,d:d.data.d}}
@@ -5414,6 +5419,48 @@ function reloadSoon(){S.pendingReload=true;toast('Neue Daten vom anderen Gerät.
 function waitIdle(){if(!S.pendingReload)return;if(busyUser()||document.visibilityState!=='visible'){setTimeout(waitIdle,1500);return}setTimeout(()=>{if(S.pendingReload&&!busyUser()){try{sessionStorage.setItem('kbsync_reloaded','1')}catch(e){}location.reload()}else waitIdle()},1200)}
 setInterval(()=>{if(S.renderLater&&!busyUser()){S.renderLater=false;try{render()}catch(e){}}},1500);
 
+/* ---------- Tracker: Lebensmittel-Datenbank und Tagebuch ---------- */
+const TMETA='kbsync_tmeta_v1';let tmeta=jget(TMETA,{});const saveT=()=>jset(TMETA,tmeta);/* 'f:id' / 'd:id' -> [hash,t] */
+const tDoc=k=>'t_'+encodeURIComponent(k).replace(/\./g,'%2E');const tKey=d=>decodeURIComponent(d.slice(2));
+let trTouched=true;
+try{const _p=trPut,_d=trDel,_c=trClear;
+  trPut=function(){const r=_p.apply(this,arguments);if(!S.tapplying)trTouched=true;return r};
+  trDel=function(){const r=_d.apply(this,arguments);if(!S.tapplying)trTouched=true;return r};
+  trClear=function(){const r=_c.apply(this,arguments);if(!S.tapplying)trTouched=true;return r};
+  S.rawTrPut=_p;S.rawTrDel=_d}catch(e){console.error('Kochbuch-Sync Tracker:',e)}
+const trOk=()=>{try{return typeof trReady!=='undefined'&&trReady&&Array.isArray(TRF)&&Array.isArray(TRD)}catch(e){return false}};
+function trItems(){const m=new Map();if(!trOk())return m;TRF.forEach(x=>{if(x&&x.id!=null)m.set('f:'+x.id,JSON.stringify(x))});TRD.forEach(x=>{if(x&&x.id!=null)m.set('d:'+x.id,JSON.stringify(x))});return m}
+function tscan(force){if(!S.ready||!S.trReady||S.tapplying||!trOk())return;if(!trTouched&&!force)return;trTouched=false;
+  const m=trItems();let n=0;
+  m.forEach((v,k)=>{const h=hash(v),r=tmeta[k];if(!r||r[0]!==h){tmeta[k]=[h,tick()];S.tdirty.add(k);n++}});
+  Object.keys(tmeta).forEach(k=>{if(!m.has(k)&&tmeta[k][0]!=='-'){tmeta[k]=['-',tick()];S.tdirty.add(k);n++}});
+  if(n){saveT();schedule()}}
+let tsN=0;setInterval(()=>{tsN++;tscan(tsN%10===0)},3000);
+function trApply(list){if(!list.length||!trOk())return 0;S.tapplying=true;let n=0;
+  try{list.forEach(x=>{const st=x.k.startsWith('f:')?'foods':'diary',arr=st==='foods'?TRF:TRD,id=x.k.slice(2);const pos=arr.findIndex(o=>o&&String(o.id)===id);
+    if(x.v==null){if(pos>=0){const realId=arr[pos].id;arr.splice(pos,1);try{S.rawTrDel(st,realId)}catch(e){}}tmeta[x.k]=['-',x.t]}
+    else{const o=JSON.parse(x.v);if(pos>=0)arr[pos]=o;else arr.push(o);try{S.rawTrPut(st,o)}catch(e){}tmeta[x.k]=[hash(x.v),x.t]}n++});saveT()}catch(e){console.error('Kochbuch-Sync Tracker:',e)}
+  S.tapplying=false;if(S.trCloud)S.trCloud={f:TRF.length,d:TRD.length};if(n){try{if(/^(tracker|recipe)/.test(view)){if(!busyUser())render();else S.renderLater=true}}catch(e){}}return n}
+const trFromDoc=d=>({k:tKey(d.id),v:d.data.del?null:d.data.v,t:d.data.t||0,d:d.data.d});
+function trWait(){return new Promise(res=>{const c=()=>{if(trOk())res();else setTimeout(c,300)};c()})}
+/* Abgleich in beide Richtungen: fehlt etwas auf einer Seite, wird es ergänzt, sonst gewinnt die neuere Änderung */
+function trReconcile(docs,firstTime){const m=trItems(),cloud=docs.map(trFromDoc),seenK=new Set(),take=[],push=[];const lt=k=>(tmeta[k]||[0,0])[1];
+  cloud.forEach(x=>{seenK.add(x.k);const has=m.has(x.k);
+    if(x.v!=null){if(m.get(x.k)!==x.v){if(has&&lt(x.k)>x.t)push.push(x.k);else take.push(x)}else tmeta[x.k]=[hash(x.v),Math.max(lt(x.k),x.t)]}
+    else if(has){if(!firstTime&&x.t>lt(x.k))take.push(x);else push.push(x.k)}});
+  m.forEach((v,k)=>{if(!seenK.has(k))push.push(k)});
+  trApply(take);push.forEach(k=>{tmeta[k]=[hash(m.get(k)),tick()];S.tdirty.add(k)});saveT();savePending();
+  S.trCloud={f:cloud.filter(x=>x.v!=null&&x.k.startsWith('f:')).length,d:cloud.filter(x=>x.v!=null&&x.k.startsWith('d:')).length};
+  return take.length+push.length}
+let firstTr=true;
+async function onTr(docs,cached){if(firstTr&&cached)return;docs.forEach(d=>seen(d.data.t));await trWait();
+  if(firstTr){firstTr=false;await new Promise(res=>{const c=()=>{if(S.ready)res();else setTimeout(c,300)};c()});
+    if(state.trInit!==S.user.uid){trReconcile(docs,true);state.trInit=S.user.uid;saveState()}
+    else trApply(docs.map(trFromDoc).filter(x=>x.t>((tmeta[x.k]||[0,0])[1])));
+    S.trReady=true;tscan(true);flush().then(()=>{if(S.status!=='err')S.trCloud={f:TRF.length,d:TRD.length};paint()});return}
+  const take=docs.map(trFromDoc).filter(x=>x.d!==device&&x.t>((tmeta[x.k]||[0,0])[1]));if(take.length)trApply(take);paint()}
+async function trPullAll(){if(!S.user||!S.api.allTr)return 0;await trWait();const docs=await S.api.allTr(S.user.uid);docs.forEach(d=>seen(d.data.t));const n=trReconcile(docs,false);if(S.tdirty.size)await flush();if(S.status!=='err')S.trCloud={f:TRF.length,d:TRD.length};return n}
+
 /* ---------- Bilder aus einem Backup übernehmen (nur fehlende, Rezepte bleiben unverändert) ---------- */
 async function importImages(files,status){await dbReady();await recipeDbQueue;let found=0,stored=0;
   const need=new Set();recipeSignatures.forEach(sig=>{(sig.match(/kbimg:[0-9a-f]+/g)||[]).forEach(t=>{if(!knownImageTokens.has(t))need.add(t)})});
@@ -5441,11 +5488,11 @@ const web=()=>/^https:$/.test(location.protocol)||location.hostname==='localhost
 function missing(){let n=0;try{recipeSignatures.forEach(sig=>{(sig.match(/kbimg:[0-9a-f]+/g)||[]).forEach(t=>{if(!knownImageTokens.has(t))n++})})}catch(e){}return n}
 function cardHtml(){const H='<h2><span>☁️</span> Sync zwischen Geräten</h2>';
   if(!web())return H+'<p class="set-note">Der Abgleich funktioniert in der installierten App über deine GitHub-Adresse, nicht in einer heruntergeladenen Datei.</p>';
-  if(!S.user)return H+'<p class="set-note">Melde dich auf allen Geräten mit demselben Google-Konto an. Rezepte, Wochenplan, Einkaufszettel und Einstellungen sind dann überall gleich. Bilder bleiben auf dem Gerät.</p>'+(S.err?'<p class="set-note kbs-err">'+esc(S.err)+'</p>':'')+'<div class="kbs-btns"><button type="button" class="primary" data-kbs="in">Mit Google anmelden</button></div>';
+  if(!S.user)return H+'<p class="set-note">Melde dich auf allen Geräten mit demselben Google-Konto an. Rezepte, Tracker, Wochenplan, Einkaufszettel und Einstellungen sind dann überall gleich. Bilder bleiben auf dem Gerät.</p>'+(S.err?'<p class="set-note kbs-err">'+esc(S.err)+'</p>':'')+'<div class="kbs-btns"><button type="button" class="primary" data-kbs="in">Mit Google anmelden</button></div>';
   const t=S.last?new Date(S.last).toLocaleString('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   const dot=S.status==='err'?'err':S.status==='busy'||!S.ready?'busy':'on';const line=S.msg||(!S.ready?'Verbindet …':'Aktiv'+(t?' · zuletzt '+t:''));const miss=missing();
   return H+'<div class="kbs-status"><span class="kbs-dot '+dot+'" aria-hidden="true"></span><div><b>'+esc(S.user.email||S.user.name)+'</b><small>'+esc(line)+'</small></div></div>'+
-   '<p class="set-note">Rezepte hier: <b>'+(hasDB()?R.length:0).toLocaleString('de-DE')+'</b>'+(S.cloudCount!=null?' · in der Cloud: <b>'+S.cloudCount.toLocaleString('de-DE')+'</b>':'')+'</p><p class="set-note">Änderungen an Rezepten erscheinen nach wenigen Sekunden auf deinen anderen Geräten. Bilder werden nicht übertragen.'+(miss?' Auf diesem Gerät '+(miss===1?'fehlt noch <b>1</b> Bild':'fehlen noch <b>'+miss.toLocaleString('de-DE')+'</b> Bilder')+'. Hol sie dir mit „Bilder aus Backup“ und der Sicherungsdatei des anderen Geräts.':'')+'</p>'+
+   '<p class="set-note">Rezepte hier: <b>'+(hasDB()?R.length:0).toLocaleString('de-DE')+'</b>'+(S.cloudCount!=null?' · in der Cloud: <b>'+S.cloudCount.toLocaleString('de-DE')+'</b>':'')+'<br>Tracker hier: <b>'+(trOk()?TRF.length:0).toLocaleString('de-DE')+'</b> Lebensmittel, <b>'+(trOk()?TRD.length:0).toLocaleString('de-DE')+'</b> Tagebuch-Einträge'+(S.trCloud?' · in der Cloud: <b>'+S.trCloud.f.toLocaleString('de-DE')+'</b> / <b>'+S.trCloud.d.toLocaleString('de-DE')+'</b>':'')+'</p><p class="set-note">Änderungen an Rezepten erscheinen nach wenigen Sekunden auf deinen anderen Geräten. Bilder werden nicht übertragen.'+(miss?' Auf diesem Gerät '+(miss===1?'fehlt noch <b>1</b> Bild':'fehlen noch <b>'+miss.toLocaleString('de-DE')+'</b> Bilder')+'. Hol sie dir mit „Bilder aus Backup“ und der Sicherungsdatei des anderen Geräts.':'')+'</p>'+
    '<div class="kbs-btns"><label>🖼️ Bilder aus Backup<input type="file" accept=".json,application/json" multiple data-kbs-img></label><button type="button" data-kbs="now">Jetzt abgleichen</button><button type="button" data-kbs="out">Abmelden</button></div><p class="set-status" id="kbsImgStatus" role="status"></p>'}
 let lastHtml='';
 function paint(){const c=document.getElementById('kbSyncCard');if(!c)return;const h=cardHtml();if(h!==lastHtml||!c.firstChild){if(c.contains(document.activeElement)&&h===lastHtml)return;const st=(c.querySelector('#kbsImgStatus')||{}).textContent||'';lastHtml=h;c.innerHTML=h;const s2=c.querySelector('#kbsImgStatus');if(s2&&st)s2.textContent=st}}
@@ -5455,17 +5502,18 @@ document.addEventListener('change',e=>{const i=e.target.closest&&e.target.closes
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-kbs]');if(!b)return;e.preventDefault();const a=b.dataset.kbs;
   if(a==='in'){S.err='';setStatus('busy','');try{await loadApi();await S.api.signIn()}catch(err){S.err=(err&&err.code==='auth/unauthorized-domain')?'Diese Adresse ist in Firebase noch nicht freigegeben.':(err&&err.code==='auth/popup-closed-by-user')?'':'Anmeldung fehlgeschlagen: '+(err&&(err.code||err.message)||err);setStatus('off','')}}
   else if(a==='out'){if(!confirm('Abmelden? Die Rezepte bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.'))return;try{await S.api.signOut()}catch(err){}}
-  else if(a==='now'){b.disabled=true;try{const n=await pullAll();stop();state.since=Math.max(0,clock-86400000);saveState();start();toast(n?n+' Rezepte aktualisiert.':'Alles auf dem neuesten Stand.')}catch(err){console.error(err);setStatus('err','Abgleich fehlgeschlagen: '+(err&&(err.code||err.message)||err))}}},true);
+  else if(a==='now'){b.disabled=true;try{const n=(await pullAll()||0)+(await trPullAll()||0);stop();state.since=Math.max(0,clock-86400000);saveState();start();toast(n?n+' Rezepte aktualisiert.':'Alles auf dem neuesten Stand.')}catch(err){console.error(err);setStatus('err','Abgleich fehlgeschlagen: '+(err&&(err.code||err.message)||err))}}},true);
 
 /* ---------- Start ---------- */
-function stop(){S.unsubs.forEach(u=>{try{u()}catch(e){}});S.unsubs=[];S.ready=false;firstKv=true;firstRec=true;kvReady=false;recReady=false;initP=null;initChoice=null}
+function stop(){S.unsubs.forEach(u=>{try{u()}catch(e){}});S.unsubs=[];S.ready=false;S.trReady=false;firstTr=true;firstKv=true;firstRec=true;kvReady=false;recReady=false;initP=null;initChoice=null}
 function start(){if(!S.user)return;setStatus('busy','Verbindet …');const err=e=>setStatus('err',e&&e.code==='permission-denied'?'Keine Berechtigung. Bitte die Firestore-Regeln prüfen.':'Verbindung unterbrochen. Neuer Versuch …');
   S.unsubs.push(S.api.listenKv(S.user.uid,(d,c)=>{onKv(d,c).catch(e=>{console.error(e);setStatus('err','Abgleich fehlgeschlagen.')})},err));
   const since=state.init===S.user.uid?(state.since||0):0;
+  if(S.api.listenTr){const ts=state.trInit===S.user.uid?(state.since||0):0;S.unsubs.push(S.api.listenTr(S.user.uid,ts,(d,c)=>{onTr(d,c).catch(e=>{console.error(e);setStatus('err','Tracker-Abgleich fehlgeschlagen.')})},err))}
   S.unsubs.push(S.api.listenRec(S.user.uid,since,(d,c)=>{onRec(d,c).catch(e=>{console.error(e);setStatus('err','Abgleich fehlgeschlagen.')})},err))}
 async function boot(){if(!web())return;try{await loadApi()}catch(e){S.err='Sync konnte nicht geladen werden (keine Internetverbindung?).';paint();return}
   S.api.onUser(u=>{stop();S.user=u;if(u)start();else setStatus('off','');paint()})}
-(state.pr||[]).forEach(id=>S.rdirty.add(id));(state.pk||[]).forEach(k=>S.dirty.add(k));
+(state.pr||[]).forEach(id=>S.rdirty.add(id));(state.pk||[]).forEach(k=>S.dirty.add(k));(state.pt||[]).forEach(k=>S.tdirty.add(k));
 window.__kbSync={state:S,flush,scan};
 if(document.readyState==='complete')boot();else window.addEventListener('load',boot);
 })();
