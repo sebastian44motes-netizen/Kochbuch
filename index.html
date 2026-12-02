@@ -5323,8 +5323,8 @@ async function loadApi(){if(S.api)return S.api;if(window.__kbSyncAdapter){S.api=
     onUser:cb=>A.onAuthStateChanged(auth,u=>cb(u?{uid:u.uid,name:u.displayName||'',email:u.email||''}:null)),
     signIn:async()=>{const p=new A.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});try{await A.signInWithPopup(auth,p)}catch(e){if(e&&/popup-blocked|operation-not-supported|popup-closed-by-browser/.test(e.code||''))await A.signInWithRedirect(auth,p);else throw e}},
     signOut:()=>A.signOut(auth),
-    listenKv:(uid,cb,onErr)=>F.onSnapshot(kv(uid),s=>cb(s.docs.map(d=>({id:d.id,data:d.data()}))),onErr),
-    listenRec:(uid,since,cb,onErr)=>F.onSnapshot(since>0?F.query(rec(uid),F.where('t','>',since)):rec(uid),s=>cb(s.docs.map(d=>({id:d.id,data:d.data()}))),onErr),
+    listenKv:(uid,cb,onErr)=>F.onSnapshot(kv(uid),s=>cb(s.docs.map(d=>({id:d.id,data:d.data()})),s.metadata.fromCache),onErr),
+    listenRec:(uid,since,cb,onErr)=>F.onSnapshot(since>0?F.query(rec(uid),F.where('t','>',since)):rec(uid),s=>cb(s.docs.map(d=>({id:d.id,data:d.data()})),s.metadata.fromCache),onErr),
     putKv:async(uid,key,val,t)=>{const b=F.writeBatch(db);const r=F.doc(kv(uid),key);if(val==null)b.set(r,{del:true,t,d:device});
       else if(val.length>CH){const n=Math.ceil(val.length/CH);for(let i=0;i<n;i++)b.set(F.doc(db,'users',uid,'kbchunks',key+'__'+i),{c:val.slice(i*CH,(i+1)*CH)});b.set(r,{n,t,d:device})}
       else b.set(r,{v:val,t,d:device});await b.commit()},
@@ -5361,17 +5361,19 @@ async function applyRecs(list){if(!list.length||!hasDB())return 0;try{await reci
 function recFromDoc(d){const id=d.id===PLAN?PLAN:idOf(d.id);return {id,v:d.data.del?null:d.data.v,t:d.data.t||0,d:d.data.d}}
 
 let firstKv=true,firstRec=true,initChoice=null;
-async function onKv(docs){docs.forEach(d=>seen(d.data.t));const mains=docs.filter(d=>synced(d.id));let changed=false;
+async function onKv(docs,cached){if(firstKv&&cached)return;/* erst die Antwort vom Server abwarten */
+docs.forEach(d=>seen(d.data.t));const mains=docs.filter(d=>synced(d.id));let changed=false;
   if(firstKv){firstKv=false;const choice=await init();
     if(choice==='cloud'){for(const d of mains)changed=(await applyKv(d))||changed}
     else if(choice==='upload'){Object.keys(LS).filter(synced).forEach(k=>{kmeta[k]=kmeta[k]||tick();S.dirty.add(k)});saveK()}
     else{for(const d of mains){if((d.data.t||0)>(kmeta[d.id]||0))changed=(await applyKv(d))||changed}
       Object.keys(LS).filter(synced).forEach(k=>{const c=mains.find(d=>d.id===k);if(!c||(kmeta[k]||0)>(c.data.t||0))S.dirty.add(k)})}
-    kvReady=true;ready();if(changed)reloadSoon();return}
+    kvReady=true;ready();if(changed){S.reloadAfterInit=true;afterInit()}return}
   for(const d of mains){if(d.data.d===device)continue;if((d.data.t||0)>(kmeta[d.id]||0))changed=(await applyKv(d))||changed}
   if(changed){S.last=Date.now();state.last=S.last;saveState();reloadSoon()}paint()}
 let kvReady=false,recReady=false;
-async function onRec(docs){docs.forEach(d=>seen(d.data.t));const all=docs.map(recFromDoc);
+async function onRec(docs,cached){if(firstRec&&cached)return;
+docs.forEach(d=>seen(d.data.t));const all=docs.map(recFromDoc);
   if(firstRec){firstRec=false;const choice=await init();await dbReady();
     if(choice==='cloud'){/* Cloud ersetzt die Rezepte auf diesem Gerät */
       const cloud=new Set(all.map(x=>x.id));const gone=[...localSigs().keys()].filter(id=>id!==PLAN&&!cloud.has(id)).map(id=>({id,v:null,t:tick()}));
@@ -5383,6 +5385,7 @@ async function onRec(docs){docs.forEach(d=>seen(d.data.t));const all=docs.map(re
   if(take.length){if(busyUser()){S.waitRecs=(S.waitRecs||[]).concat(take);waitApply()}else await applyRecs(take);S.last=Date.now();state.last=S.last;saveState()}paint()}
 function waitApply(){if(busyUser()){setTimeout(waitApply,1500);return}const t=S.waitRecs||[];S.waitRecs=[];applyRecs(t)}
 function dbReady(){return new Promise(res=>{const c=()=>{if(hasDB())res();else setTimeout(c,300)};c()})}
+function afterInit(){if(!S.ready){setTimeout(afterInit,500);return}if(S.reloadAfterInit){S.reloadAfterInit=false;setTimeout(()=>{flush().then(reloadSoon)},800)}}
 function ready(){if(!kvReady||!recReady)return;if(initChoice){state.init=S.user.uid;saveState()}S.ready=true;
   state.since=Math.max(0,clock-86400000);saveState();setStatus('on','');scan().then(flush)}
 /* Erstes Anmelden auf diesem Gerät: welche Daten gelten? */
@@ -5444,9 +5447,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
 /* ---------- Start ---------- */
 function stop(){S.unsubs.forEach(u=>{try{u()}catch(e){}});S.unsubs=[];S.ready=false;firstKv=true;firstRec=true;kvReady=false;recReady=false;initP=null;initChoice=null}
 function start(){if(!S.user)return;setStatus('busy','Verbindet …');const err=e=>setStatus('err',e&&e.code==='permission-denied'?'Keine Berechtigung. Bitte die Firestore-Regeln prüfen.':'Verbindung unterbrochen. Neuer Versuch …');
-  S.unsubs.push(S.api.listenKv(S.user.uid,d=>{onKv(d).catch(e=>{console.error(e);setStatus('err','Abgleich fehlgeschlagen.')})},err));
+  S.unsubs.push(S.api.listenKv(S.user.uid,(d,c)=>{onKv(d,c).catch(e=>{console.error(e);setStatus('err','Abgleich fehlgeschlagen.')})},err));
   const since=state.init===S.user.uid?(state.since||0):0;
-  S.unsubs.push(S.api.listenRec(S.user.uid,since,d=>{onRec(d).catch(e=>{console.error(e);setStatus('err','Abgleich fehlgeschlagen.')})},err))}
+  S.unsubs.push(S.api.listenRec(S.user.uid,since,(d,c)=>{onRec(d,c).catch(e=>{console.error(e);setStatus('err','Abgleich fehlgeschlagen.')})},err))}
 async function boot(){if(!web())return;try{await loadApi()}catch(e){S.err='Sync konnte nicht geladen werden (keine Internetverbindung?).';paint();return}
   S.api.onUser(u=>{stop();S.user=u;if(u)start();else setStatus('off','');paint()})}
 window.__kbSync={state:S,flush,scan};
