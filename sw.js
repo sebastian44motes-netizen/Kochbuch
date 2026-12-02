@@ -1,5 +1,5 @@
 /* Mein Kochbuch – Offline-Speicher. Bei jeder neuen App-Version die Nummer erhöhen. */
-const VERSION = 'kochbuch-v7';
+const VERSION = 'kochbuch-v8';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== VERSION).map(n => caches.delete(n)))).then(() => self.clients.claim())); });

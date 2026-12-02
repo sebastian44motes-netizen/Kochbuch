@@ -1867,7 +1867,7 @@ function render(){const[t,v]=view.split(/:(.*)/);$('#app').innerHTML=(t==='home'
 window.addEventListener('resize',()=>requestAnimationFrame(syncRecipeSpreadHeight));
 const val=s=>($(s)||{}).value||'';
 async function wl(on){try{if(on){lock=await navigator.wakeLock?.request('screen')}else{await lock?.release();lock=null}}catch(e){}}
-function go(v){const mv=/^recipe:(.+)~v(\d+)$/.exec(String(v));if(mv){v='recipe:'+mv[1];window.__openVar={rid:mv[1],vi:Number(mv[2])}}view=v;msg='';curSrv=null;bookPage=window.__openVar?2:0;guideImageData=null;render();window.scrollTo(0,0);if(window.__openVar)kiOpenPending()}
+function go(v){const mv=/^recipe:(.+)~v(\d+)$/.exec(String(v));if(mv){v='recipe:'+mv[1];window.__openVar={rid:mv[1],vi:Number(mv[2])}}view=v;if(!window.__kbPop){try{if(!history.state||history.state.kbv!==v)history.pushState({kbv:v},'')}catch(e){}}msg='';curSrv=null;bookPage=window.__openVar?2:0;guideImageData=null;render();window.scrollTo(0,0);if(window.__openVar)kiOpenPending()}
 let scanFile=null;
 let posterData=null;
 // Fotos vor dem Speichern verkleinern, damit der begrenzte Browserspeicher nicht vollläuft.
@@ -4925,29 +4925,43 @@ function amtFront(t){const x=String(t||'').trim();if(!x||SM_AMOUNT.test(x))retur
 parseIngredients=function(text){return _parseIng0(text).map(e=>e.type==='i'?Object.assign({},e,{text:amtFront(e.text)}):e)};
 function tmBoxHtml(art){const a=tmRead(art);return `<div class="step-tmh">⏱ Timer beim Kochen</div>${a.map((t,k)=>`<div class="step-tmr"><div class="stm-line"><input class="stm-n" type="text" placeholder="Wofür? z. B. backen" value="${esc(t.n||'')}" aria-label="Grund des Timers"><button type="button" class="stm-x" data-stm-del="${k}" aria-label="Timer entfernen">×</button></div><input class="stm-m" inputmode="decimal" placeholder="Zeit in Minuten" value="${t.s>0?esc(fmtS(Math.round(t.s/6)/10)):''}" aria-label="Minuten"></div>`).join('')}${a.length<4?'<button type="button" class="stm-add" data-stm-add>＋ Timer</button>':''}`}
 /* ===== Rezept per Vorlage einfügen (ChatGPT): Prompt kopieren, Einfügen, Prüfansicht ===== */
-const IMP={mode:'new',rid:'',rec:null,warns:[],raw:'',view:'paste',note:''};
+const IMP={mode:'new',rid:'',rec:null,warns:[],raw:'',view:'paste',uid:0,tmEdit:'',ingEdit:'',ingAdd:'',tagWatch:0};
 const IMP_ST_KEYS={titel:'t',name:'t',portionen:'srv',portion:'srv',personen:'srv',menge:'srv',ergibt:'srv',zeit:'time',dauer:'time',gesamtzeit:'time',kapitel:'c',kategorie:'c',tags:'tags',tag:'tags',schlagworte:'tags',utensilien:'ut',küchengeräte:'ut',geräte:'ut',nährwerte:'nut',naehrwerte:'nut',notiz:'note',notizen:'note'};
 const IMP_KEY_RE=/^\s*(?:[-*•]\s*)?(titel|name|portionen|portion|personen|menge|ergibt|zeit|dauer|gesamtzeit|kapitel|kategorie|tags?|schlagworte|utensilien|küchengeräte|geräte|nährwerte|naehrwerte|notizen?)\s*:\s*(.*)$/i;
+const IMP_UNITSRC='(stunden?|std|h|minuten?|min|sekunden?|sek|sec|s)(?![a-zäöüß])\\.?';
+const IMP_RANGE=/(\d+(?:[.,]\d+)?)\s*[-–—]\s*(\d+(?:[.,]\d+)?)(\s*(?:stunden?|std|h|minuten?|min|sekunden?|sek|sec|s)(?![a-zäöüß]))/gi;
+const impNid=()=>++IMP.uid;
 function impClean(raw){return String(raw||'').replace(/\r/g,'').replace(/```[a-z]*\n?/gi,'').replace(/\*\*|__/g,'').replace(/^\s*>\s?/gm,'').replace(/ /g,' ')}
-function impTime(txt){
- txt=String(txt||'');let m=0,f=false,rest=txt;
- const h=rest.match(/(\d+(?:[.,]\d+)?)\s*(?:h\b|std\w*|stunde\w*)/i);
- if(h){m+=numC(h[1])*60;rest=rest.replace(h[0],' ');f=true}
- const mi=rest.match(/(\d+(?:[.,]\d+)?)\s*(?:min\w*)?/i);
- if(mi){m+=numC(mi[1]);rest=rest.replace(mi[0],' ');f=true}
- return {s:Math.round(m*60),rest:rest.replace(/\s+/g,' ').trim(),ok:f&&m>0};
+/* Dauer lesen: „20-25 min“ → 25 min, „20 sek“ → 20 s, „3 Stunden“ → 3 h, „1 h 30 min“ → 90 min. Bei Bereichen zählt immer der hintere Wert. */
+function impDur(txt){
+ let rest=String(txt||'').replace(/^\s*(?:ca\.?|etwa|circa|ungefähr|~)\s*/i,''),total=0,ok=false;
+ const re=new RegExp('^\\s*(\\d+(?:[.,]\\d+)?)(?:\\s*[-–—]\\s*(\\d+(?:[.,]\\d+)?))?\\s*(?:'+IMP_UNITSRC+')?(?:\\s*(?:und|,)\\s*)?','i');
+ for(let k=0;k<3;k++){
+  const m=re.exec(rest);if(!m)break;
+  const v=numC(m[2]||m[1]),u=(m[3]||'').toLowerCase(),mult=/^(h|std|stunde)/.test(u)?3600:/^(s|sek|sec)/.test(u)?1:60;
+  if(!Number.isFinite(v))break;total+=v*mult;ok=true;rest=rest.slice(m[0].length);if(!m[3])break;
+ }
+ return {s:Math.round(total),rest:rest.replace(/^[\s:,\-–]+/,'').replace(/\s+/g,' ').trim(),ok:ok&&total>0};
 }
+function impFmtDur(s){s=Math.round(Number(s)||0);if(s<=0)return '0 min';if(s<60)return s+' sek';if(s%3600===0)return (s/3600)+' h';if(s>=3600&&s%60===0)return Math.floor(s/3600)+' h '+((s%3600)/60)+' min';if(s%60===0)return (s/60)+' min';if(s<120)return s+' sek';return fmtS(s/60)+' min'}
+function impDurUnit(s){return s%3600===0&&s>0?'h':s%60===0?'min':'sek'}
+function impDurVal(s){const u=impDurUnit(s);return u==='h'?s/3600:u==='min'?s/60:s}
 function impSplitList(v){return [...new Set(String(v||'').split(/[,;\n]/).map(x=>x.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean))]}
 function impNutParse(v){
  const t=String(v||'').toLowerCase().replace(/,(\d)/g,'.$1'),g=re=>{const m=t.match(re);return m?m[1]:''};
  const o={kcal:g(/(?:kcal|kalorien|energie)\D{0,4}(\d+(?:\.\d+)?)/)||g(/(\d+(?:\.\d+)?)\s*kcal/),protein:g(/(?:protein|eiweiß|eiweiss)\D{0,4}(\d+(?:\.\d+)?)/),carbs:g(/(?:kohlenhydrate?|carbs)\D{0,4}(\d+(?:\.\d+)?)/),fat:g(/fett\D{0,4}(\d+(?:\.\d+)?)/),sugar:g(/zucker\D{0,4}(\d+(?:\.\d+)?)/),fiber:g(/ballaststoffe?\D{0,4}(\d+(?:\.\d+)?)/)};
  return Object.values(o).some(Boolean)?o:null;
 }
+function impUnitName(l){const x=String(l||'').trim().toLocaleLowerCase('de-DE');if(!x||/^(portionen?|personen?)$/.test(x))return '';if(/^(g|gramm)$/.test(x))return 'Gramm';if(/^(ml|milliliter)$/.test(x))return 'ml';if(/^(l|liter)$/.test(x))return 'Liter';if(/^(stück|stk\.?|stücke)$/.test(x))return 'Stück';return String(l).trim().slice(0,20)}
+function impNum(a){const m=String(a||'').match(/^\s*(\d+(?:[.,]\d+)?|[½¼¾⅓⅔⅛])(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(.*)$/);if(!m)return null;const F={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3,'⅛':.125};const v=F[m[1]]!==undefined?F[m[1]]:numC(m[1]);return Number.isFinite(v)?{v,u:m[2].trim().toLocaleLowerCase('de-DE')}:null}
+/* Satz zum Speichern: Mengen in {…} entfernen, Zeitbereiche → hinterer Wert */
+function impSentSave(raw){return String(raw||'').replace(/\s*\{[^}]*\}/g,'').replace(IMP_RANGE,'$2$3').replace(/\s+([.,;:!?])/g,'$1').replace(/\s+/g,' ').trim()}
+function impSentHtml(raw){return esc(raw).replace(IMP_RANGE,'<span class="imp-rg"><s>$1-</s>$2</span>$3').replace(/\{([^}]*)\}/g,'<mark class="imp-am2">$1</mark>')}
 function impParse(raw){
- const lines=impClean(raw).split('\n'),W=[],rec={t:'',srv:0,srvLabel:'',time:0,c:'',tags:[],utensils:[],nutrition:null,note:'',ing:[],steps:[]};
+ const lines=impClean(raw).split('\n'),W=[],rec={t:'',srv:0,srvLabel:'',time:0,c:'',tags:[],utensils:[],nut:null,note:'',img:'',ingG:[],steps:[]};
  let sec='head',cur=null,ingText=[],stray=0,titleGuess='';
  const SEC_ING=/^\s*#{0,3}\s*(?:zutaten|einkaufsliste)\s*:?\s*$/i,SEC_ST=/^\s*#{0,3}\s*(?:zubereitung|anleitung|schritte|zubereitungsschritte)\s*:?\s*$/i;
- const newStep=title=>{cur={title:title||'',lines:[],tip:'',tm:[],ingNames:[]};rec.steps.push(cur);return cur};
+ const newStep=title=>{cur={title:title||'',sents:[],tip:'',tm:[],ingNames:[],ings:[],img:''};rec.steps.push(cur);return cur};
  lines.forEach(line0=>{
   const line=line0.trim();if(!line)return;
   if(SEC_ING.test(line)){sec='ing';return}
@@ -4957,12 +4971,12 @@ function impParse(raw){
    const k=IMP_ST_KEYS[km[1].toLowerCase()],v=km[2].trim(),headOnly=(k==='time'||k==='srv');
    if(!(sec==='steps'&&headOnly)){
     if(k==='t')rec.t=v;
-    else if(k==='srv'){const m=v.match(/(\d+(?:[.,]\d+)?)\s*(.*)$/);if(m){rec.srv=Math.max(1,Math.round(numC(m[1])))||1;const lab=m[2].replace(/[()]/g,'').trim();if(lab&&!/^(portionen?|personen?)$/i.test(lab))rec.srvLabel=lab.slice(0,20)}else W.push('Portionen nicht lesbar: „'+v+'“')}
-    else if(k==='time'){const t=impTime(v);if(t.ok)rec.time=Math.round(t.s/60);else W.push('Zeit nicht lesbar: „'+v+'“')}
+    else if(k==='srv'){const m=v.match(/(\d+(?:[.,]\d+)?)\s*(.*)$/);if(m){rec.srv=Math.max(1,Math.round(numC(m[1])))||1;rec.srvLabel=impUnitName(m[2].replace(/[()]/g,''))}else W.push('Portionen nicht lesbar: „'+v+'“')}
+    else if(k==='time'){const t=impDur(v);if(t.ok)rec.time=Math.max(1,Math.round(t.s/60));else W.push('Zeit nicht lesbar: „'+v+'“')}
     else if(k==='c')rec.c=v;
     else if(k==='tags')rec.tags=impSplitList(v);
     else if(k==='ut')rec.utensils=impSplitList(v);
-    else if(k==='nut'){rec.nutrition=impNutParse(v);if(!rec.nutrition)W.push('Nährwerte nicht lesbar: „'+v+'“')}
+    else if(k==='nut'){rec.nut=impNutParse(v)}
     else if(k==='note')rec.note=v;
     return;
    }
@@ -4977,13 +4991,13 @@ function impParse(raw){
    const hm=/^#{2,4}\s*(?:\d+[.)]\s*)?(.*)$/.exec(line);
    if(hm){newStep(hm[1].replace(/:$/,'').trim());return}
    const zm=/^\s*(?:[-*•]\s*)?zutaten\s*:\s*(\S.*)$/i.exec(line);
-   if(zm){if(!cur)newStep('');cur.ingNames=impSplitList(zm[1]);return}
+   if(zm){if(!cur)newStep('');cur.ingNames=cur.ingNames.concat(zm[1].split(/\s*[;]\s*|,(?![^(]*\))/).map(x=>x.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean));return}
    const tm=/^\s*(?:[-*•]\s*)?(?:tipp|tip)\s*:\s*(\S.*)$/i.exec(line);
    if(tm){if(!cur)newStep('');cur.tip=tm[1].trim();return}
    if(!cur)newStep('');
    let s=line.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/,'').trim();
-   s=s.replace(/\s*\[([^\]]*)\]/g,(all,inner)=>{const t=impTime(inner);if(!t.ok)return all;if(cur.tm.length>=4){W.push('Mehr als 4 Timer in „'+(cur.title||'Schritt')+'“: einer wurde ignoriert');return''}cur.tm.push({s:t.s,n:t.rest.slice(0,30)});return''}).trim();
-   if(s)cur.lines.push(s);return;
+   s=s.replace(/\s*\[([^\]]*)\]/g,(all,inner)=>{const t=impDur(inner);if(!t.ok){W.push('Timer nicht lesbar: „['+inner+']“');return''}if(cur.tm.length>=4){W.push('Mehr als 4 Timer in „'+(cur.title||'Schritt')+'“: einer wurde ignoriert');return''}cur.tm.push({s:t.s,n:t.rest.slice(0,30)});return''}).trim();
+   if(s)cur.sents.push(s);return;
   }
   if(sec==='head'&&!titleGuess&&!rec.t){titleGuess=line.replace(/^#+\s*/,'');return}
   if(stray++<3)W.push('Zeile nicht zugeordnet: „'+line.slice(0,50)+'“');
@@ -4994,42 +5008,47 @@ function impParse(raw){
  if(!ingText.length)W.push('Keine Zutaten gefunden.');
  if(!rec.steps.length)W.push('Keine Zubereitung gefunden.');
  if(!rec.srv){rec.srv=4;W.push('Portionen fehlen, es wurden 4 angenommen.')}
- rec.ing=ingEntriesToLines(parseIngredients(ingText.join('\n')));
- const il=stepIngLines({ing:rec.ing});
+ /* Zutaten in Gruppen und Zeilen (Menge + Name) */
+ let g=null;
+ ingEntriesToLines(parseIngredients(ingText.join('\n'))).forEach(x=>{x=String(x);
+  if(x.startsWith('## ')){g={t:x.slice(3),items:[]};rec.ingG.push(g);return}
+  if(!g){g={t:'',items:[]};rec.ingG.push(g)}
+  const p=ingSplit(x);g.items.push({id:impNid(),a:p.amount||'',n:p.name||x});
+ });
+ const all=[];rec.ingG.forEach(gr=>gr.items.forEach(it=>all.push(it)));
  rec.steps.forEach((st,n)=>{
   if(!st.title){st.title='Schritt '+(n+1);st.noTitle=true;W.push('Schritt '+(n+1)+' hat keine Überschrift.')}
-  if(!st.lines.length)W.push('„'+st.title+'“ hat keinen Text.');
-  st.keys=[];st.ingShown=[];
-  st.ingNames.forEach(nm=>{const k=trNorm(nm);let m=il.find(x=>x.key===k);if(!m&&k)m=il.find(x=>x.key&&(x.key.includes(k)||k.includes(x.key)));
-   if(m){if(!st.keys.includes(m.key)){st.keys.push(m.key);st.ingShown.push(m.name)}}else W.push('Zutat „'+nm+'“ (Schritt „'+st.title+'“) steht nicht in der Zutatenliste.')});
+  if(!st.sents.length)W.push('„'+st.title+'“ hat keinen Text.');
+  const used=new Set();
+  st.ingNames.forEach(e=>{const p=ingSplit(e),nm=p.name||e,k=trNorm(nm);
+   let m=all.find(x=>!used.has(x.id)&&trNorm(x.n)===k);if(!m&&k)m=all.find(x=>!used.has(x.id)&&trNorm(x.n)&&(trNorm(x.n).includes(k)||k.includes(trNorm(x.n))));
+   if(m){used.add(m.id);st.ings.push({iid:m.id,amt:p.amount||''})}else W.push('Zutat „'+nm+'“ (Schritt „'+st.title+'“) steht nicht in der Zutatenliste.')});
+  delete st.ingNames;
  });
  const lib=impLib(),lm=new Map(lib.map(u=>[u.toLocaleLowerCase('de-DE'),u]));
- rec.utNew=[];rec.utensils=[...new Set(rec.utensils.map(u=>{const c=lm.get(u.toLocaleLowerCase('de-DE'));if(c)return c;if(!rec.utNew.includes(u))rec.utNew.push(u);return u}))];
+ rec.utensils=[...new Set(rec.utensils.map(u=>lm.get(u.toLocaleLowerCase('de-DE'))||u))];
  const ch=chapterNames();rec.cNew=false;
  if(rec.c){const m=ch.find(x=>x.toLocaleLowerCase('de-DE')===rec.c.toLocaleLowerCase('de-DE'));if(m)rec.c=m;else rec.cNew=true}
  return {ok:true,rec,warns:W};
 }
 function impLib(){try{return utensilLib()}catch(e){return []}}
-/* Rezept in die feste Vorlage schreiben (für „Prompt für Änderung“) */
+function impTags(){try{return tagSuggestions()}catch(e){return []}}
+/* Rezept in die Vorlage schreiben (für „Prompt für Änderung“) */
 function impTemplate(r){
- const L=[],n=r.nutrition||{};
+ const L=[];
  L.push('Titel: '+(r.t||''));
- L.push('Portionen: '+(r.srv||1)+(r.srvLabel&&r.srvLabel!=='Portionen'?' '+r.srvLabel:''));
+ L.push('Portionen: '+(r.srv||1)+(r.srvLabel&&!/^(portionen?|personen?)$/i.test(r.srvLabel)?' '+r.srvLabel:''));
  if(r.time)L.push('Zeit: '+r.time);
  if(r.c)L.push('Kapitel: '+r.c);
- if((r.tags||[]).length)L.push('Tags: '+r.tags.join(', '));
- if((r.utensils||[]).length)L.push('Utensilien: '+r.utensils.join(', '));
- const nn=[['Kalorien',n.kcal],['Protein',n.protein],['Kohlenhydrate',n.carbs],['Fett',n.fat],['Zucker',n.sugar],['Ballaststoffe',n.fiber]].filter(x=>String(x[1]||'').trim());
- if(nn.length)L.push('Nährwerte: '+nn.map(x=>x[0]+' '+x[1]).join(', '));
  L.push('','Zutaten:');(r.ing||[]).forEach(x=>{x=String(x);L.push(x.startsWith('## ')?x:'- '+x)});
  L.push('','Zubereitung:');
  (r.steps||[]).forEach((s,k)=>{
   L.push('## '+(((r.stepTitles||[])[k])||'Schritt '+(k+1)));
   const ls=String(s||'').split('\n').map(x=>x.trim().replace(/^-\s+/,'')).filter(Boolean).map(x=>'- '+x);
-  const tm=((r.stepTimers||[])[k]||[]).map(t=>'['+fmtS(t.s/60)+' min'+(t.n?' '+t.n:'')+']').join(' ');
+  const tm=((r.stepTimers||[])[k]||[]).map(t=>'['+impFmtDur(t.s)+(t.n?' '+t.n:'')+']').join(' ');
   if(tm){if(ls.length)ls[ls.length-1]+=' '+tm;else ls.push('- '+tm)}
   ls.forEach(x=>L.push(x));
-  let nm=[];try{nm=stepIngsOf(r,k).map(x=>x.name)}catch(e){}
+  let nm=[];try{const sa=(r.stepAmts&&r.stepAmts[k])||{};nm=stepIngsOf(r,k).map(x=>{const own=sa[x.key];const a=own||ingSplit(x.line).amount;return (a?a+' ':'')+x.name})}catch(e){}
   if(nm.length)L.push('Zutaten: '+nm.join(', '));
   const tp=String(((r.stepTips||[])[k])||'').trim();if(tp)L.push('Tipp: '+tp);
  });
@@ -5039,9 +5058,6 @@ const IMP_FORMAT=`Titel: Spaghetti Carbonara
 Portionen: 4
 Zeit: 25
 Kapitel: Hauptgerichte
-Tags: Italien, Pasta, schnell
-Utensilien: Topf, Pfanne, Reibe
-Nährwerte: Kalorien 650, Protein 28, Kohlenhydrate 70, Fett 28, Zucker 3, Ballaststoffe 4
 
 Zutaten:
 ## Für die Nudeln
@@ -5053,34 +5069,34 @@ Zutaten:
 
 Zubereitung:
 ## Nudeln kochen
-- Wasser in einem großen Topf zum Kochen bringen und salzen.
-- Die Spaghetti hineingeben und kochen. [10 min Nudeln]
-Zutaten: Spaghetti, Salz
+- Wasser in einem großen Topf zum Kochen bringen und Salz {1 TL} hinzufügen.
+- Die Spaghetti {400 g} hineingeben und kochen. [10 min Nudeln]
+Zutaten: 1 TL Salz, 400 g Spaghetti
 ## Soße zubereiten
-- Eier und Parmesan verrühren.
-Zutaten: Eier, Parmesan
+- Eier {4} und Parmesan {100 g} verrühren.
+Zutaten: 4 Eier, 100 g Parmesan
 Tipp: Die Pfanne vorher vom Herd nehmen, sonst stockt das Ei.`;
 function impPrompt(r){
- const ch=chapterNames().join(', '),ut=impLib().slice(0,80).join(', '),tg=impTags().slice(0,80).join(', ');
+ const ch=chapterNames().join(', ');
  const head=r?'Ändere das folgende Rezept so, wie ich es unten wünsche. Gib das KOMPLETTE geänderte Rezept zurück.':'Schreibe mir ein Rezept zu meinem Wunsch unten.';
  const rules=`Gib die Antwort als reinen Text in GENAU diesem Format aus (kein Markdown-Fettdruck, keine Tabellen, nichts davor oder danach, am besten in einem Code-Block zum Kopieren):
 
 ${IMP_FORMAT}
 
 Regeln:
-- Zeit ist die gesamte Zeit in Minuten. Portionen: nur eine Zahl, bei anderen Einheiten z. B. „12 Stück“.
+- Zeit ist die gesamte Zeit in Minuten, nur eine Zahl (3 Stunden = 180).
+- Portionen: nur eine Zahl. Bei einer anderen Einheit die Einheit dahinter, z. B. „12 Stück“, „500 g“ oder „750 ml“.
 - Kapitel: genau eines aus dieser Liste: ${ch}.
-- Tags: kommagetrennt, bevorzugt aus dieser Liste: ${tg||'(noch keine)'}. Neue Tags nur, wenn nötig.
-- Utensilien: kommagetrennt, benutze bevorzugt diese Namen (kurz, ohne Zusätze wie „Bratpfanne“, wenn „Pfanne“ reicht): ${ut||'(noch keine)'}. Neue nur, wenn nötig.
-- Zutaten: Menge IMMER vorne („300 g Mehl“), Einheiten wie g, ml, EL, TL, Stück. Gruppen mit „## Name“ nur, wenn das Rezept Teile hat (z. B. Teig, Füllung), sonst weglassen.
+- Keine Zeilen für Tags, Utensilien oder Nährwerte.
+- Zutaten: Menge IMMER vorne („300 g Mehl“), Einheiten wie g, ml, EL, TL, Stück. Gruppen mit „## Name“ nur, wenn das Rezept Teile hat (z. B. Teig, Füllung), sonst weglassen. Keine Zusätze in Klammern wie „(Raumtemperatur)“.
 - Zubereitung: jeder Schritt beginnt mit „## “ und einer kurzen Überschrift, die das GANZE Schritt-Thema beschreibt (z. B. „Teig zubereiten“, nicht „Mehl sieben“). Darunter ein Satz pro Zeile mit „- “.
-- Wartezeiten direkt hinter den Satz in eckigen Klammern: [Minuten und wofür], z. B. [10 min Nudeln] oder [1,5 min Ruhen]. Höchstens 4 pro Schritt.
-- „Zutaten:“ unter einem Schritt nennt nur die Zutaten dieses Schritts, genau so benannt wie in der Zutatenliste. „Tipp:“ nur, wenn es einen echten Tipp gibt.
-- Nährwerte pro Portion, nur Zahlen (kcal bzw. g). Lass die Zeile weg, wenn du es nicht grob schätzen kannst.`;
+- Hinter jede Zutat im Satz die Menge, die in DIESEM Schritt gebraucht wird, in geschweiften Klammern: „Mehl {250 g} sieben“. Wird eine Zutat auf mehrere Schritte verteilt, steht in jedem Schritt nur der jeweilige Anteil (zusammen ergibt es die Menge aus der Zutatenliste).
+- Unter jedem Schritt eine Zeile „Zutaten:“ mit allen Zutaten dieses Schritts samt Menge dieses Schritts („250 g Mehl, 2 Eier“), Namen genau wie in der Zutatenliste.
+- Wartezeiten und Garzeiten direkt hinter den Satz in eckigen Klammern: [Zahl Einheit Wofür], z. B. [10 min Nudeln], [30 sek Rühren], [2 h Ruhen]. Einheiten: sek, min oder h. Immer genau EINE Zahl, keine Bereiche wie „20-25 min“ (nimm dann die längere Zeit). Höchstens 4 pro Schritt.
+- „Tipp:“ nur, wenn es einen echten Tipp gibt.`;
  if(r)return head+'\n\n'+rules+'\n\nAKTUELLES REZEPT:\n'+impTemplate(r)+'\n\nMEINE ÄNDERUNG:\n';
  return head+'\n\n'+rules+'\n\nMEIN REZEPT / WUNSCH:\n';
 }
-function impTags(){try{return tagSuggestions()}catch(e){return []}}
 function impCopy(text,btn){
  const done=ok=>{if(!btn)return;const o=btn.dataset.o||btn.textContent;btn.dataset.o=o;btn.textContent=ok?'✓ Kopiert':'Kopieren nicht möglich';setTimeout(()=>{btn.textContent=o},2200)};
  const fb=()=>{try{const t=document.createElement('textarea');t.value=text;t.style.cssText='position:fixed;left:-999px;top:0';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();done(ok)}catch(e){done(false)}};
@@ -5091,14 +5107,14 @@ function impCard(i){
  return `<div class="imp-card"><div class="imp-card-t">${ex?'Mit ChatGPT ändern':'Mit ChatGPT anlegen'}</div><div class="imp-card-b"><button type="button" class="btn" data-imp-prompt="${ex?esc(i):''}">📋 ${ex?'Prompt für Änderung kopieren':'Prompt kopieren'}</button><button type="button" class="btn p" data-imp-open="${ex?esc(i):'new'}">📥 ${ex?'Geänderte Fassung einfügen':'Rezept einfügen'}</button></div></div>`;
 }
 /* ---------- Overlay ---------- */
-function impClose(){const o=document.getElementById('imp-ov');if(o)o.remove();document.documentElement.classList.remove('imp-lock')}
+function impClose(){['imp-sub','imp-ov'].forEach(id=>{const o=document.getElementById(id);if(o)o.remove()});document.documentElement.classList.remove('imp-lock');clearInterval(IMP.tagWatch)}
 function impShell(){
  let o=document.getElementById('imp-ov');if(!o){o=document.createElement('div');o.id='imp-ov';o.className='imp-ov';document.body.appendChild(o);document.documentElement.classList.add('imp-lock')}
  return o;
 }
 function impPaste(msg){
  const o=impShell();IMP.view='paste';
- o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Rezept einfügen"><div class="imp-h"><b>${IMP.mode==='edit'?'Geänderte Fassung einfügen':'Rezept einfügen'}</b><button type="button" data-imp-x aria-label="Schließen">✕</button></div><div class="imp-body"><p class="imp-hint">Füge hier die Antwort von ChatGPT ein.</p><textarea id="imp_ta" rows="12" placeholder="Titel: …&#10;Portionen: …&#10;&#10;Zutaten: …" spellcheck="false">${esc(IMP.raw)}</textarea>${msg?`<div class="imp-warn"><b>Hinweis</b><div>${esc(msg)}</div></div>`:''}</div><div class="imp-foot"><button type="button" class="btn" data-imp-promptcopy>📋 Prompt kopieren</button><button type="button" class="btn p" data-imp-check>Prüfen</button></div></div>`;
+ o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Rezept einfügen"><div class="imp-h"><b>${IMP.mode==='edit'?'Geänderte Fassung einfügen':'Rezept einfügen'}</b><button type="button" data-imp-x aria-label="Schließen">✕</button></div><div class="imp-body"><p class="imp-hint">Füge hier die Antwort von ChatGPT ein.</p><textarea id="imp_ta" rows="12" placeholder="Titel: …&#10;Portionen: …&#10;&#10;Zutaten: …" spellcheck="false">${esc(IMP.raw)}</textarea>${msg?`<div class="imp-warn"><b>Hinweis</b><div>${esc(msg)}</div></div>`:''}</div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn" data-imp-promptcopy>📋 Prompt kopieren</button><button type="button" class="btn p" data-imp-check>Prüfen</button></div></div></div>`;
 }
 function impOpen(mode,rid){
  IMP.mode=mode;IMP.rid=rid||'';IMP.raw='';
@@ -5110,54 +5126,111 @@ function impCheck(){
  if(!IMP.raw.trim()){impPaste('Das Feld ist leer.');return}
  const p=impParse(IMP.raw);
  if(!p.ok){impPaste(p.msg);return}
- IMP.rec=p.rec;IMP.warns=p.warns;impReview();
+ const old=IMP.mode==='edit'?find(IMP.rid):null,r=p.rec;
+ /* Tags, Utensilien, Nährwerte, Bild: beim Ändern bleibt der bisherige Stand */
+ if(old){if(!r.tags.length)r.tags=(old.tags||[]).slice();if(!r.utensils.length)r.utensils=(old.utensils||[]).slice();if(!r.c)r.c=old.c||'';r.img=old.img||'';
+  const n=old.nutrition||{};r.nut=r.nut||{kcal:n.kcal||'',protein:n.protein||'',carbs:n.carbs||'',fat:n.fat||'',sugar:n.sugar||'',fiber:n.fiber||''}}
+ r.nut=Object.assign({kcal:'',protein:'',carbs:'',fat:'',sugar:'',fiber:''},r.nut||{});
+ IMP.rec=r;IMP.warns=p.warns;IMP.tmEdit='';IMP.ingEdit='';IMP.ingAdd='';impReview();
 }
-function impChip(txt,attr,cls){return `<span class="imp-chip ${cls||''}">${esc(txt)}<button type="button" ${attr} aria-label="Entfernen">×</button></span>`}
+function impUnits(cur){const a=['Portionen',...unitList().filter(x=>x!=='Portionen')];if(cur&&!a.includes(cur))a.push(cur);return a}
+function impUsage(r){
+ /* Mengen je Zutat über alle Schritte vergleichen */
+ const out=[],use={};
+ r.steps.forEach((st,n)=>st.ings.forEach(u=>{(use[u.iid]=use[u.iid]||[]).push({n,amt:u.amt})}));
+ r.ingG.forEach(g=>g.items.forEach(it=>{const us=use[it.id];if(!us||us.length<2)return;const tot=impNum(it.a);if(!tot)return;let sum=0,ok=true;
+  us.forEach(u=>{const q=impNum(u.amt||it.a);if(!q||q.u!==tot.u)ok=false;else sum+=q.v});
+  if(ok&&Math.abs(sum-tot.v)>0.001)out.push(`${it.n}: Die Schritte ergeben ${fmtS(sum)}${tot.u?' '+tot.u:''}, in der Zutatenliste stehen ${fmtS(tot.v)}${tot.u?' '+tot.u:''}.`)}));
+ return out;
+}
 function impReview(keepScroll){
  const o=impShell(),r=IMP.rec,old=IMP.mode==='edit'?find(IMP.rid):null,top=(o.querySelector('.imp-body')||{}).scrollTop||0;
  const chs=chapterNames();if(r.c&&!chs.includes(r.c))chs.push(r.c);
- const ings=[];let grp=null;
- r.ing.forEach(x=>{x=String(x);if(x.startsWith('## ')){grp={t:x.slice(3),it:[]};ings.push(grp)}else{if(!grp){grp={t:'',it:[]};ings.push(grp)}grp.it.push(x)}});
- const nI=r.ing.filter(x=>!String(x).startsWith('## ')).length,nT=r.steps.reduce((a,s)=>a+s.tm.length,0);
- const w=IMP.warns;
- const ingHtml=ings.map(g=>`<div class="imp-g">${g.t?`<div class="imp-gh">${esc(g.t)}</div>`:''}<ul>${g.it.map(x=>{const p=ingSplit(x);return `<li><span class="imp-am${p.amount?'':' none'}">${esc(p.amount||'–')}</span><span>${esc(p.name||x)}</span></li>`}).join('')}</ul></div>`).join('')||'<div class="imp-empty">Keine Zutaten</div>';
- const stHtml=r.steps.map((s,n)=>`<div class="imp-st${s.noTitle?' warn':''}"><div class="imp-st-h"><span class="imp-n">${n+1}</span><input class="imp-in imp-sti" data-imp-st="${n}" value="${esc(s.title)}" aria-label="Überschrift Schritt ${n+1}"></div><ul>${s.lines.map(l=>`<li>${esc(l)}</li>`).join('')||'<li class="imp-empty">kein Text</li>'}</ul>${s.tm.length||s.ingShown.length||s.tip?`<div class="imp-st-x">${s.tm.map(t=>`<span class="imp-tm">⏱ ${esc(fmtS(t.s/60))} min${t.n?' · '+esc(t.n):''}</span>`).join('')}${s.ingShown.map(x=>`<span class="imp-ig">${esc(x)}</span>`).join('')}${s.tip?`<div class="imp-tip">💡 ${esc(s.tip)}</div>`:''}</div>`:''}</div>`).join('');
- const sum=`${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer${r.utNew.length?` · ${r.utNew.length} neue${r.utNew.length===1?'s':''} Utensil${r.utNew.length===1?'':'ien'}`:''}`;
+ const items={};r.ingG.forEach(g=>g.items.forEach(it=>items[it.id]=it));
+ const nI=r.ingG.reduce((a,g)=>a+g.items.length,0),nT=r.steps.reduce((a,s)=>a+s.tm.length,0);
+ const w=IMP.warns.concat(impUsage(r));
+ const ingHtml=r.ingG.map((g,gi)=>`<div class="imp-g">${g.t||r.ingG.length>1?`<input class="imp-in imp-gh" data-imp-gt="${gi}" value="${esc(g.t)}" placeholder="Gruppe (leer = ohne)" aria-label="Gruppenname">`:''}${g.items.map((it,k)=>`<div class="imp-ir"><input class="imp-in imp-ia" data-imp-ia="${gi}.${k}" value="${esc(it.a)}" placeholder="Menge" aria-label="Menge"><input class="imp-in imp-in2" data-imp-in="${gi}.${k}" value="${esc(it.n)}" aria-label="Zutat">${/\([^)]*\)/.test(it.n)?`<button type="button" class="imp-pa" data-imp-par="${gi}.${k}" title="Klammertext entfernen">( ) ×</button>`:''}<button type="button" class="imp-x" data-imp-ixdel="${gi}.${k}" aria-label="Zutat löschen">×</button></div>`).join('')}<button type="button" class="imp-add" data-imp-iadd="${gi}">＋ Zutat</button></div>`).join('')||'<div class="imp-empty">Keine Zutaten</div>';
+ const stHtml=r.steps.map((s,n)=>{
+  const tms=s.tm.map((t,k)=>{const key=n+':'+k,ed=IMP.tmEdit===key;return `<span class="imp-tmw"><button type="button" class="imp-tm" data-imp-tm="${key}">⏱ <span class="imp-tml">${esc(impFmtDur(t.s))}${t.n?' · '+esc(t.n):''}</span></button></span>${ed?`<div class="imp-tmed"><input class="imp-in" data-imp-tmv="${key}" inputmode="decimal" value="${esc(fmtS(impDurVal(t.s)))}" aria-label="Dauer"><select class="imp-in" data-imp-tmu="${key}" aria-label="Einheit"><option value="sek" ${impDurUnit(t.s)==='sek'?'selected':''}>sek</option><option value="min" ${impDurUnit(t.s)==='min'?'selected':''}>min</option><option value="h" ${impDurUnit(t.s)==='h'?'selected':''}>h</option></select><input class="imp-in" data-imp-tmn="${key}" value="${esc(t.n||'')}" placeholder="Wofür?" aria-label="Wofür"><button type="button" class="imp-x" data-imp-tmdel="${key}" aria-label="Timer löschen">×</button></div>`:''}`}).join('');
+  const chips=s.ings.map((u,k)=>{const it=items[u.iid];if(!it)return '';const key=n+':'+k,own=u.amt&&u.amt!==it.a,ed=IMP.ingEdit===key;return `<button type="button" class="imp-ig${own?' own':''}" data-imp-ig="${key}">${esc((u.amt||it.a)?(u.amt||it.a)+' ':'')}${esc(it.n)}</button>${ed?`<div class="imp-tmed"><input class="imp-in" data-imp-igv="${key}" value="${esc(u.amt||it.a)}" placeholder="Menge in diesem Schritt" aria-label="Menge in diesem Schritt"><span class="imp-note">von ${esc(it.a||'–')}</span><button type="button" class="imp-x" data-imp-igdel="${key}" aria-label="Aus Schritt entfernen">×</button></div>`:''}`}).join('');
+  const addSel=IMP.ingAdd===String(n)?`<select class="imp-in" data-imp-igadd="${n}"><option value="">Zutat wählen …</option>${r.ingG.map(g=>g.items.filter(it=>!s.ings.some(u=>u.iid===it.id)||true).map(it=>`<option value="${it.id}">${esc((it.a?it.a+' ':'')+it.n)}</option>`).join('')).join('')}</select>`:'';
+  return `<div class="imp-st${s.noTitle?' warn':''}"><div class="imp-st-h"><span class="imp-n">${n+1}</span><input class="imp-in imp-sti" data-imp-st="${n}" value="${esc(s.title)}" aria-label="Überschrift Schritt ${n+1}"></div><ul>${s.sents.map(l=>`<li>${impSentHtml(l)}</li>`).join('')||'<li class="imp-empty">kein Text</li>'}</ul><div class="imp-st-x">${tms}<button type="button" class="imp-add" data-imp-tmadd="${n}">＋ Timer</button></div><div class="imp-st-x">${chips}<button type="button" class="imp-add" data-imp-igaddb="${n}">＋ Zutat</button>${addSel}</div>${s.tip?`<div class="imp-tip">💡 ${esc(s.tip)}</div>`:''}<div class="imp-pic">${s.img?`<img src="${esc(s.img)}" alt=""><button type="button" class="imp-x" data-imp-imgdel="s${n}" aria-label="Bild entfernen">×</button>`:''}<label class="imp-fl">🖼 Bild<input type="file" accept="image/*" data-imp-file="s${n}"></label><button type="button" class="imp-add" data-imp-clip="s${n}">📋 Einfügen</button></div></div>`}).join('');
+ const nutBox=`<div class="imp-sec">Nährwerte (${esc(nutLabelFor(r.srvLabel))})</div><div class="imp-nut">${[['kcal','Kalorien'],['protein','Protein'],['carbs','Kohlenhydrate'],['fat','Fett'],['sugar','Zucker'],['fiber','Ballaststoffe']].map(([k,l])=>`<label class="imp-f">${l}<input class="imp-in" data-imp-nut="${k}" inputmode="decimal" placeholder="0" value="${esc(r.nut[k]||'')}"></label>`).join('')}</div>`;
  o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Rezept prüfen"><div class="imp-h"><b>${old?'Änderung prüfen':'Rezept prüfen'}</b><button type="button" data-imp-x aria-label="Schließen">✕</button></div><div class="imp-body">
  ${w.length?`<div class="imp-warn"><b>Bitte ansehen (${w.length})</b>${w.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div>`:''}
  ${old&&(old.ki&&Array.isArray(old.ki.var)&&old.ki.var.length)?`<div class="imp-warn"><b>Varianten</b><div>Dieses Rezept hat ${old.ki.var.length} Variante${old.ki.var.length===1?'':'n'}. Sie bleiben bestehen, prüfe sie nach dem Speichern, wenn sich Zutaten geändert haben.</div></div>`:''}
- ${old?'<div class="imp-warn"><b>Ersetzt das Rezept</b><div>Titel, Zutaten, Schritte, Timer, Utensilien und Tags werden durch diese Fassung ersetzt. Bild und Schritt-Bilder (gleiche Überschrift) bleiben.</div></div>':''}
+ ${old?'<div class="imp-warn"><b>Ersetzt das Rezept</b><div>Titel, Zutaten, Schritte und Timer werden durch diese Fassung ersetzt. Bild, Tags, Utensilien und Schritt-Bilder (gleiche Überschrift) bleiben.</div></div>':''}
+ <div class="imp-sec">Bild vom Essen</div>
+ <div class="imp-pic imp-cover">${r.img?`<img src="${esc(r.img)}" alt="Vorschau"><button type="button" class="imp-x" data-imp-imgdel="cover" aria-label="Bild entfernen">×</button>`:'<div class="imp-ph">🍽️</div>'}<label class="imp-fl">📷 Bild wählen<input type="file" accept="image/*" data-imp-file="cover"></label><button type="button" class="imp-add" data-imp-clip="cover">📋 Einfügen</button></div>
  <div class="imp-sec">Grunddaten</div>
  <div class="imp-grid"><label class="imp-f wide">Titel<input class="imp-in" data-imp-f="t" value="${esc(r.t)}"></label>
  <label class="imp-f">Menge<input class="imp-in" data-imp-f="srv" inputmode="numeric" value="${esc(r.srv)}"></label>
- <label class="imp-f">Bezeichnung<input class="imp-in" data-imp-f="srvLabel" maxlength="20" placeholder="Portionen" value="${esc(r.srvLabel)}"></label>
+ <label class="imp-f">Bezeichnung der Menge<select class="imp-in" data-imp-unit>${impUnits(r.srvLabel).map(u=>`<option value="${esc(u==='Portionen'?'':u)}" ${(u==='Portionen'?'':u)===r.srvLabel?'selected':''}>${esc(u)}</option>`).join('')}<option value="__new__">＋ Eigene Bezeichnung …</option></select></label>
  <label class="imp-f">Zeit (Min.)<input class="imp-in" data-imp-f="time" inputmode="numeric" value="${esc(r.time||'')}"></label>
  <label class="imp-f">Kapitel<select class="imp-in" data-imp-f="c">${r.c?'':'<option value="">– wie bisher / Standard –</option>'}${chs.map(n=>`<option ${n===r.c?'selected':''}>${esc(n)}</option>`).join('')}</select>${r.cNew?'<span class="imp-new">neues Kapitel</span>':''}</label></div>
- <div class="imp-sec">Tags</div><div class="imp-chips">${r.tags.map((t,k)=>impChip(t,`data-imp-rmtag="${k}"`)).join('')||'<span class="imp-empty">keine</span>'}</div>
- <div class="imp-sec">Utensilien</div><div class="imp-chips">${r.utensils.map((t,k)=>impChip(t,`data-imp-rmut="${k}"`,r.utNew.includes(t)?'new':'')).join('')||'<span class="imp-empty">keine</span>'}</div>${r.utNew.length?'<div class="imp-note">Goldene Chips mit „neu“ sind noch nicht in deiner Liste. Antippen auf × entfernt sie.</div>':''}
- ${r.nutrition?`<div class="imp-sec">Nährwerte pro Portion</div><div class="imp-note">${[['Kalorien',r.nutrition.kcal,'kcal'],['Protein',r.nutrition.protein,'g'],['Kohlenhydrate',r.nutrition.carbs,'g'],['Fett',r.nutrition.fat,'g'],['Zucker',r.nutrition.sugar,'g'],['Ballaststoffe',r.nutrition.fiber,'g']].filter(x=>x[1]).map(x=>esc(x[0])+' '+esc(x[1])+' '+x[2]).join(' · ')}</div>`:''}
+ ${nutBox}
  <div class="imp-sec">Zutaten</div>${ingHtml}
  <div class="imp-sec">Zubereitung</div>${stHtml||'<div class="imp-empty">Keine Schritte</div>'}
- </div><div class="imp-foot"><div class="imp-sum">${sum}</div><div class="imp-acts"><button type="button" class="btn" data-imp-back>← Text</button><button type="button" class="btn" data-imp-save="edit">Speichern + bearbeiten</button><button type="button" class="btn p" data-imp-save="view">Speichern</button></div></div></div>`;
+ </div><div class="imp-foot"><div class="imp-sum">${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer</div><div class="imp-acts"><button type="button" class="btn" data-imp-tags>🏷 Tags <span class="imp-cnt">${r.tags.length}</span></button><button type="button" class="btn" data-imp-uts>🍴 Utensilien <span class="imp-cnt">${r.utensils.length}</span></button></div><div class="imp-acts"><button type="button" class="btn p" data-imp-save>Speichern</button></div></div></div>`;
  IMP.view='review';const b=o.querySelector('.imp-body');if(b&&keepScroll)b.scrollTop=top;
 }
-function impSave(after){
+/* ---------- Utensilien-Fenster ---------- */
+function impUtSheet(){
+ const r=IMP.rec,lib=impLib(),lc=x=>String(x).toLocaleLowerCase('de-DE'),have=new Set(r.utensils.map(lc));
+ let o=document.getElementById('imp-sub');if(!o){o=document.createElement('div');o.id='imp-sub';o.className='imp-ov imp-sub';document.body.appendChild(o)}
+ o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Utensilien"><div class="imp-h"><b>Utensilien</b><button type="button" data-imp-subx aria-label="Fertig">✕</button></div><div class="imp-body">
+ <div class="imp-chips">${r.utensils.map((t,k)=>`<span class="imp-chip ${lib.some(x=>lc(x)===lc(t))?'':'new'}">${esc(t)}<button type="button" data-imp-utrm="${k}" aria-label="Entfernen">×</button></span>`).join('')||'<span class="imp-empty">Noch keine gewählt</span>'}</div>
+ <div class="imp-sec">Liste einfügen (mit Komma getrennt)</div><textarea id="imp_ut_ta" rows="3" placeholder="z. B. Pfanne, Topf, Schneebesen" spellcheck="false"></textarea><button type="button" class="btn p" data-imp-utpaste>Utensilien übernehmen</button><div id="imp_ut_res" class="imp-note"></div>
+ <div class="imp-sec">Aus deiner Liste</div><input class="imp-in" id="imp_ut_q" type="search" placeholder="Suchen …" autocomplete="off"><div class="imp-chips" id="imp_ut_lib">${lib.map(u=>`<button type="button" class="imp-chip imp-pick ${have.has(lc(u))?'on':''}" data-imp-utpick="${esc(u)}">${esc(u)}</button>`).join('')}</div>
+ </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
+}
+function impSubClose(){const o=document.getElementById('imp-sub');if(o)o.remove();if(IMP.view==='review')impReview(true)}
+function impTagsOpen(){
+ const f=document.getElementById('f_tags'),b=document.querySelector('[data-open-recipe-tag-db="__form__"]');
+ if(!f||!b){alert('Die Tag-Auswahl ist hier gerade nicht erreichbar. Bitte den Tags-Knopf im Formular benutzen.');return}
+ try{tpWrite(IMP.rec.tags)}catch(e){f.value=IMP.rec.tags.join(', ')}
+ b.click();clearInterval(IMP.tagWatch);
+ IMP.tagWatch=setInterval(()=>{const m=document.querySelector('.recipe-tag-db-modal');const read=()=>{try{IMP.rec.tags=tpRead()}catch(e){}const c=document.querySelector('.imp-cnt.t');};read();
+  if(!m||!m.classList.contains('open')){clearInterval(IMP.tagWatch);read();if(IMP.view==='review'&&document.getElementById('imp-ov'))impReview(true)}},350);
+}
+function impImgFile(file,target){
+ if(!file||!/^image\//.test(file.type||'')){alert('Das ist kein Bild.');return}
+ readCompressedImage(file,target==='cover'?1400:1000,target==='cover'?.76:.68).then(d=>{if(target==='cover')IMP.rec.img=d;else{const s=IMP.rec.steps[Number(target.slice(1))];if(s)s.img=d}impReview(true)}).catch(()=>alert('Das Bild konnte nicht verarbeitet werden.'));
+}
+function impClip(target){
+ if(!navigator.clipboard||!navigator.clipboard.read){alert('Die Zwischenablage ist hier nicht verfügbar. Nimm „Bild wählen“.');return}
+ navigator.clipboard.read().then(async items=>{for(const it of items){const ty=(it.types||[]).find(t=>/^image\//.test(t));if(ty){const bl=await it.getType(ty);impImgFile(new File([bl],'bild.'+ty.split('/')[1],{type:ty}),target);return}}alert('In der Zwischenablage ist kein Bild.')}).catch(()=>alert('Kein Zugriff auf die Zwischenablage. Nimm „Bild wählen“.'));
+}
+function impSave(){
  const r=IMP.rec;if(!r)return;
  const t=String(r.t||'').trim();if(!t){alert('Bitte einen Titel eintragen.');return}
  const old=IMP.mode==='edit'?find(IMP.rid):null;
- const il=stepIngLines({ing:r.ing});
+ /* Zutaten zu Zeilen */
+ const lines=[],order=[];
+ r.ingG.forEach(g=>{const its=g.items.filter(it=>(it.a||'').trim()||(it.n||'').trim());if(g.t.trim())lines.push('## '+g.t.trim());its.forEach(it=>{lines.push(((it.a||'').trim()?it.a.trim()+' ':'')+(it.n||'').trim());order.push(it)})});
+ const il=stepIngLines({ing:lines}),keyOf=new Map();order.forEach((it,k)=>{if(il[k])keyOf.set(it.id,il[k].key)});
  const oT=(old&&old.stepTitles)||[],oImg=(old&&old.stepImages)||[],oPos=(old&&old.stepImagePositions)||[],used=new Set(),same=old&&(old.steps||[]).length===r.steps.length;
- const o={t,c:r.c||(old?old.c:CATS[1][0]),time:parseInt(r.time)||0,srv:Math.max(1,parseInt(r.srv)||1),srvLabel:r.srvLabel||'',ing:r.ing.slice(),steps:r.steps.map(s=>s.lines.map(l=>'- '+l).join('\n')),stepTitles:r.steps.map(s=>s.title),stepTips:r.steps.map(s=>s.tip||''),stepTimers:r.steps.map(s=>s.tm.map(x=>({s:x.s,n:x.n||''}))),stepIngs:r.steps.map(s=>(s.keys||[]).filter(k=>il.some(x=>x.key===k))),stepAmts:[],stepHtml:[],stepDone:[],stepImages:[],stepImagePositions:[]};
- r.steps.forEach((s,n)=>{let j=-1;const lt=s.title.trim().toLocaleLowerCase('de-DE');if(lt)j=oT.findIndex((x,k)=>!used.has(k)&&String(x||'').trim().toLocaleLowerCase('de-DE')===lt);if(j<0&&same&&!used.has(n))j=n;if(j>=0)used.add(j);o.stepImages.push(j>=0?(oImg[j]||''):'');o.stepImagePositions.push(j>=0?(oPos[j]||{x:50,y:50}):{x:50,y:50});if(j>=0&&!o.stepTips[n]&&old.stepTips&&old.stepTips[j])o.stepTips[n]=old.stepTips[j]});
+ const o={t,c:r.c||(old?old.c:CATS[1][0]),time:parseInt(r.time)||0,srv:Math.max(1,parseInt(r.srv)||1),srvLabel:r.srvLabel||'',ing:lines,
+  steps:r.steps.map(s=>s.sents.map(x=>impSentSave(x)).filter(Boolean).map(l=>'- '+l).join('\n')),stepTitles:r.steps.map(s=>String(s.title||'').trim()),stepTips:r.steps.map(s=>s.tip||''),
+  stepTimers:r.steps.map(s=>s.tm.filter(x=>x.s>0).map(x=>({s:x.s,n:x.n||''}))),
+  stepIngs:r.steps.map(s=>s.ings.map(u=>keyOf.get(u.iid)).filter(Boolean)),
+  stepAmts:r.steps.map(s=>{const m={};s.ings.forEach(u=>{const it=order.find(x=>x.id===u.iid),k=keyOf.get(u.iid);if(it&&k&&u.amt&&u.amt.trim()&&u.amt.trim().toLocaleLowerCase('de-DE')!==(it.a||'').trim().toLocaleLowerCase('de-DE'))m[k]=u.amt.trim()});return m}),
+  stepHtml:[],stepDone:[],stepImages:[],stepImagePositions:[]};
+ r.steps.forEach((s,n)=>{let j=-1;const lt=s.title.trim().toLocaleLowerCase('de-DE');if(lt)j=oT.findIndex((x,k)=>!used.has(k)&&String(x||'').trim().toLocaleLowerCase('de-DE')===lt);if(j<0&&same&&!used.has(n))j=n;if(j>=0)used.add(j);
+  o.stepImages.push(s.img||(j>=0?(oImg[j]||''):''));o.stepImagePositions.push(j>=0&&!s.img?(oPos[j]||{x:50,y:50}):{x:50,y:50});if(j>=0&&!o.stepTips[n]&&old.stepTips&&old.stepTips[j])o.stepTips[n]=old.stepTips[j]});
  if(r.utensils.length||!old)o.utensils=r.utensils.slice();
  if(r.tags.length||!old)o.tags=r.tags.slice();
- const nu=r.nutrition;o.nutrition=nu?{kcal:nu.kcal||'',protein:nu.protein||'',carbs:nu.carbs||'',fat:nu.fat||'',sugar:nu.sugar||'',fiber:nu.fiber||''}:((old&&old.nutrition)||{kcal:'',protein:'',carbs:'',fat:'',sugar:'',fiber:''});
+ o.nutrition={kcal:'',protein:'',carbs:'',fat:'',sugar:'',fiber:'',...Object.fromEntries(Object.entries(r.nut||{}).map(([k,v])=>[k,String(v||'').replace(',','.').trim()]))};
  if(r.note)o.note=r.note;else if(!old)o.note='';
+ if(r.img!==(old&&old.img||''))o.img=r.img||'';
+ try{impUnitKeep(o.srvLabel)}catch(e){}
  let rid;
  if(old){const bak={...old};Object.assign(old,o);if(!save()){Object.keys(old).forEach(k=>delete old[k]);Object.assign(old,bak);alert('Speichern fehlgeschlagen. Das Rezept wurde nicht geändert. Bitte erstelle zuerst eine Sicherung.');return}rid=old.id}
  else{const n={id:id(),fav:false,em:'',img:'',guideImg:'',...o};R.unshift(n);if(!save()){R=R.filter(x=>x.id!==n.id);alert('Speichern fehlgeschlagen. Deine bisherigen Rezepte wurden nicht gelöscht. Bitte erstelle zuerst eine Sicherung.');return}rid=n.id}
- impClose();go((after==='edit'?'edit:':'recipe:')+rid);
+ impClose();go('recipe:'+rid);
 }
+function impUnitKeep(u){if(u)unitRemember(u)}
+/* ---------- Eingaben ---------- */
 document.addEventListener('click',e=>{
  const T=q=>e.target.closest&&e.target.closest(q);let b;
  if(b=T('[data-imp-prompt]')){e.preventDefault();const rid=b.dataset.impPrompt,r=rid?find(rid):null;impCopy(impPrompt(r||null),b);return}
@@ -5165,51 +5238,120 @@ document.addEventListener('click',e=>{
  if(T('[data-imp-x]')){e.preventDefault();impClose();return}
  if(b=T('[data-imp-promptcopy]')){e.preventDefault();const r=IMP.mode==='edit'?find(IMP.rid):null;impCopy(impPrompt(r||null),b);return}
  if(T('[data-imp-check]')){e.preventDefault();impCheck();return}
- if(T('[data-imp-back]')){e.preventDefault();impPaste('');return}
- if(b=T('[data-imp-save]')){e.preventDefault();impSave(b.dataset.impSave);return}
- if(b=T('[data-imp-rmtag]')){e.preventDefault();IMP.rec.tags.splice(Number(b.dataset.impRmtag),1);impReview(true);return}
- if(b=T('[data-imp-rmut]')){e.preventDefault();const k=Number(b.dataset.impRmut),u=IMP.rec.utensils.splice(k,1)[0];IMP.rec.utNew=IMP.rec.utNew.filter(x=>x!==u);impReview(true);return}
+ if(T('[data-imp-save]')){e.preventDefault();impSave();return}
+ if(!IMP.rec)return;
+ const R_=IMP.rec;
+ if(T('[data-imp-tags]')){e.preventDefault();impTagsOpen();return}
+ if(T('[data-imp-uts]')){e.preventDefault();impUtSheet();return}
+ if(T('[data-imp-subx]')){e.preventDefault();impSubClose();return}
+ if(b=T('[data-imp-utrm]')){e.preventDefault();R_.utensils.splice(Number(b.dataset.impUtrm),1);impUtSheet();return}
+ if(b=T('[data-imp-utpick]')){e.preventDefault();const u=b.dataset.impUtpick,k=R_.utensils.findIndex(x=>x.toLocaleLowerCase('de-DE')===u.toLocaleLowerCase('de-DE'));if(k>=0)R_.utensils.splice(k,1);else R_.utensils.push(u);const q=(document.getElementById('imp_ut_q')||{}).value||'';impUtSheet();const qi=document.getElementById('imp_ut_q');if(qi&&q){qi.value=q;qi.dispatchEvent(new Event('input'))}return}
+ if(T('[data-imp-utpaste]')){e.preventDefault();const ta=document.getElementById('imp_ut_ta'),lib=impLib(),lm=new Map(lib.map(u=>[u.toLocaleLowerCase('de-DE'),u]));let nw=0,ad=0;impSplitList(ta.value).forEach(x=>{const c=lm.get(x.toLocaleLowerCase('de-DE'))||x;if(!R_.utensils.some(y=>y.toLocaleLowerCase('de-DE')===c.toLocaleLowerCase('de-DE'))){R_.utensils.push(c);ad++;if(!lm.has(x.toLocaleLowerCase('de-DE')))nw++}});impUtSheet();const rs=document.getElementById('imp_ut_res');if(rs)rs.textContent=ad?`${ad} übernommen${nw?', davon '+nw+' neu':''}.`:'Nichts Neues gefunden.';return}
+ if(b=T('[data-imp-par]')){e.preventDefault();const [g,k]=b.dataset.impPar.split('.').map(Number),it=R_.ingG[g].items[k];it.n=it.n.replace(/\s*\([^)]*\)/g,'').replace(/\s+/g,' ').trim();impReview(true);return}
+ if(b=T('[data-imp-ixdel]')){e.preventDefault();const [g,k]=b.dataset.impIxdel.split('.').map(Number),it=R_.ingG[g].items.splice(k,1)[0];R_.steps.forEach(s=>{s.ings=s.ings.filter(u=>u.iid!==it.id)});impReview(true);return}
+ if(b=T('[data-imp-iadd]')){e.preventDefault();R_.ingG[Number(b.dataset.impIadd)].items.push({id:impNid(),a:'',n:''});impReview(true);return}
+ if(b=T('[data-imp-tm]')){e.preventDefault();IMP.tmEdit=IMP.tmEdit===b.dataset.impTm?'':b.dataset.impTm;impReview(true);return}
+ if(b=T('[data-imp-tmdel]')){e.preventDefault();const [n,k]=b.dataset.impTmdel.split(':').map(Number);R_.steps[n].tm.splice(k,1);IMP.tmEdit='';impReview(true);return}
+ if(b=T('[data-imp-tmadd]')){e.preventDefault();const n=Number(b.dataset.impTmadd),s=R_.steps[n];if(s.tm.length>=4){alert('Höchstens 4 Timer je Schritt.');return}s.tm.push({s:300,n:''});IMP.tmEdit=n+':'+(s.tm.length-1);impReview(true);return}
+ if(b=T('[data-imp-ig]')){e.preventDefault();IMP.ingEdit=IMP.ingEdit===b.dataset.impIg?'':b.dataset.impIg;impReview(true);return}
+ if(b=T('[data-imp-igdel]')){e.preventDefault();const [n,k]=b.dataset.impIgdel.split(':').map(Number);R_.steps[n].ings.splice(k,1);IMP.ingEdit='';impReview(true);return}
+ if(b=T('[data-imp-igaddb]')){e.preventDefault();IMP.ingAdd=IMP.ingAdd===b.dataset.impIgaddb?'':b.dataset.impIgaddb;impReview(true);return}
+ if(b=T('[data-imp-imgdel]')){e.preventDefault();const t=b.dataset.impImgdel;if(t==='cover')R_.img='';else R_.steps[Number(t.slice(1))].img='';impReview(true);return}
+ if(b=T('[data-imp-clip]')){e.preventDefault();impClip(b.dataset.impClip);return}
 });
 document.addEventListener('input',e=>{
- const el=e.target;if(!el||!el.matches||!IMP.rec||IMP.view!=='review')return;
- if(el.matches('[data-imp-f]')){const k=el.dataset.impF;IMP.rec[k]=el.value;if(k==='c')IMP.rec.cNew=false;return}
- if(el.matches('[data-imp-st]')){const s=IMP.rec.steps[Number(el.dataset.impSt)];if(s){s.title=el.value;s.noTitle=false}}
+ const el=e.target;if(!el||!el.matches||!IMP.rec||IMP.view!=='review'){if(el&&el.id==='imp_ut_q'){const q=el.value.toLocaleLowerCase('de-DE');document.querySelectorAll('#imp_ut_lib .imp-pick').forEach(c=>{c.hidden=!!q&&!c.textContent.toLocaleLowerCase('de-DE').includes(q)})}return}
+ const r=IMP.rec,D=el.dataset;
+ if(el.matches('[data-imp-f]')){r[D.impF]=el.value;if(D.impF==='c')r.cNew=false;return}
+ if(el.matches('[data-imp-nut]')){r.nut[D.impNut]=el.value;return}
+ if(el.matches('[data-imp-st]')){const s=r.steps[Number(D.impSt)];if(s){s.title=el.value;s.noTitle=false}return}
+ if(el.matches('[data-imp-gt]')){r.ingG[Number(D.impGt)].t=el.value;return}
+ if(el.matches('[data-imp-ia]')){const [g,k]=D.impIa.split('.').map(Number);r.ingG[g].items[k].a=el.value;return}
+ if(el.matches('[data-imp-in]')){const [g,k]=D.impIn.split('.').map(Number);r.ingG[g].items[k].n=el.value;return}
+ const tmUpd=key=>{const [n,k]=key.split(':').map(Number),t=r.steps[n].tm[k],w=document.querySelector(`[data-imp-tmv="${key}"]`),u=document.querySelector(`[data-imp-tmu="${key}"]`),nm=document.querySelector(`[data-imp-tmn="${key}"]`);const v=numC(w.value),mult={sek:1,min:60,h:3600}[u.value]||60;if(Number.isFinite(v)&&v>0)t.s=Math.round(v*mult);t.n=nm.value.trim().slice(0,30);const lb=document.querySelector(`[data-imp-tm="${key}"] .imp-tml`);if(lb)lb.textContent=impFmtDur(t.s)+(t.n?' · '+t.n:'')};
+ if(el.matches('[data-imp-tmv],[data-imp-tmn]')){tmUpd(D.impTmv||D.impTmn);return}
+ if(el.matches('[data-imp-igv]')){const [n,k]=D.impIgv.split(':').map(Number);r.steps[n].ings[k].amt=el.value;const it=(function(){let f;r.ingG.forEach(g=>g.items.forEach(x=>{if(x.id===r.steps[n].ings[k].iid)f=x}));return f})();const b=document.querySelector(`[data-imp-ig="${D.impIgv}"]`);if(b&&it){const a=el.value.trim()||it.a;b.textContent=(a?a+' ':'')+it.n;b.classList.toggle('own',!!el.value.trim()&&el.value.trim()!==it.a)}return}
 });
-document.addEventListener('change',e=>{const el=e.target;if(el&&el.matches&&el.matches('select[data-imp-f]')&&IMP.rec){IMP.rec[el.dataset.impF]=el.value}});
+document.addEventListener('change',e=>{
+ const el=e.target;if(!el||!el.matches)return;
+ if(el.matches('[data-imp-file]')&&IMP.rec){impImgFile(el.files&&el.files[0],el.dataset.impFile);el.value='';return}
+ if(!IMP.rec||IMP.view!=='review')return;const r=IMP.rec,D=el.dataset;
+ if(el.matches('select[data-imp-f]')){r[D.impF]=el.value;return}
+ if(el.matches('[data-imp-unit]')){let v=el.value;if(v==='__new__'){v=(prompt('Neue Bezeichnung der Menge (z. B. Muffins):','')||'').trim().slice(0,20);if(v)try{unitRemember(v)}catch(x){}}r.srvLabel=v;impReview(true);return}
+ if(el.matches('[data-imp-tmu]')){const key=D.impTmu,[n,k]=key.split(':').map(Number),t=r.steps[n].tm[k],w=document.querySelector(`[data-imp-tmv="${key}"]`),v=numC(w.value),mult={sek:1,min:60,h:3600}[el.value]||60;if(Number.isFinite(v)&&v>0)t.s=Math.round(v*mult);const lb=document.querySelector(`[data-imp-tm="${key}"] .imp-tml`);if(lb)lb.textContent=impFmtDur(t.s)+(t.n?' · '+t.n:'');return}
+ if(el.matches('[data-imp-igadd]')){const n=Number(D.impIgadd),iid=Number(el.value);if(iid&&!r.steps[n].ings.some(u=>u.iid===iid))r.steps[n].ings.push({iid,amt:''});IMP.ingAdd='';impReview(true);return}
+});
+/* ---------- Zurück-Taste (Handy): einen Schritt zurück statt die App zu schließen ---------- */
+(function(){
+ try{history.replaceState({kbv:view},'')}catch(e){}
+ const closeTop=()=>{
+  let o;
+  if((o=document.querySelector('.recipe-tag-db-modal.open'))){o.classList.remove('open');return true}
+  if(document.getElementById('imp-sub')){impSubClose();return true}
+  if(document.getElementById('imp-ov')){impClose();return true}
+  if(typeof cookFix!=='undefined'&&cookFix){cookClose();return true}
+  if(document.querySelector('.recipe-preview-overlay')){closeRecipePreview();return true}
+  if(document.getElementById('sh-ov')){shClose();return true}
+  if((o=document.querySelector('.stp-ov'))){o.remove();return true}
+  return false;
+ };
+ window.addEventListener('popstate',e=>{
+  if(closeTop()){try{history.pushState({kbv:view},'')}catch(x){}return}
+  const st=e.state;
+  if(st&&st.kbv&&st.kbv!==view){window.__kbPop=1;try{go(st.kbv)}finally{window.__kbPop=0}}
+ });
+})();
 (function(){const st=document.createElement('style');st.textContent=`
 html.imp-lock,html.imp-lock body{overflow:hidden}
+.recipe-tag-db-modal{z-index:10800!important}
 .imp-card{grid-column:1/-1;border:1px solid rgba(234,191,104,.35);background:rgba(234,191,104,.07);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px}
 .imp-card-t{font-weight:700;color:#eabf68;font-size:14px}
 .imp-card-b{display:flex;flex-wrap:wrap;gap:8px}.imp-card-b .btn{flex:1 1 180px}
 .imp-ov{position:fixed;inset:0;z-index:10600;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px}
-.imp-box{width:min(760px,100%);height:min(900px,100%);max-height:100%;border-radius:20px;background:var(--panel,#221d19);border:1px solid var(--line,#3a3128);color:var(--txt,#f5efe6);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px #000c}
-.imp-h{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--line,#3a3128);font-size:16px}
+.imp-sub{z-index:10700}
+.imp-box{width:min(760px,100%);height:min(900px,100%);max-height:100%;border-radius:20px;background:#121828;border:1px solid #2b3553;color:#eef1f8;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px #000c}
+.imp-sub .imp-box{height:min(720px,100%)}
+.imp-h{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid #2b3553;font-size:16px}
 .imp-h button{background:none;border:0;color:inherit;font-size:20px;padding:4px 8px;cursor:pointer}
 .imp-body{flex:1;min-height:0;overflow:auto;padding:12px 16px 18px;display:flex;flex-direction:column;gap:8px}
-.imp-foot{padding:10px 14px;border-top:1px solid var(--line,#3a3128);display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;background:var(--panel2,#2a241f)}
-.imp-foot .btn{flex:1 1 auto}.imp-sum{flex:1 0 100%;font-size:13px;color:var(--mut,#a89d90)}.imp-acts{display:flex;gap:8px;flex:1 0 100%;flex-wrap:wrap}.imp-acts .btn{flex:1 1 110px}
-.imp-hint{margin:0;color:var(--mut,#a89d90);font-size:14px}
-#imp_ta{width:100%;box-sizing:border-box;min-height:46dvh;border-radius:12px;border:1px solid var(--line,#3a3128);background:#0003;color:inherit;padding:10px;font:14px/1.45 system-ui;resize:vertical}
-.imp-warn{border:1px solid #d9a63a;background:rgba(234,191,104,.12);border-radius:12px;padding:9px 11px;font-size:13px;display:flex;flex-direction:column;gap:3px}.imp-warn b{color:#eabf68}
+.imp-foot{padding:10px 14px;border-top:1px solid #2b3553;display:flex;flex-direction:column;gap:8px;background:#0e1424}
+.imp-sum{font-size:13px;color:#9aa5c0}.imp-acts{display:flex;gap:8px;flex-wrap:wrap}.imp-acts .btn{flex:1 1 110px}
+.imp-cnt{display:inline-block;min-width:18px;border-radius:9px;background:#eabf68;color:#1b1409;font-size:12px;font-weight:700;padding:0 6px;margin-left:4px}
+.imp-hint{margin:0;color:#9aa5c0;font-size:14px}
+#imp_ta,#imp_ut_ta{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #2b3553;background:#0b101d;color:inherit;padding:10px;font:14px/1.45 system-ui;resize:vertical}#imp_ta{min-height:46dvh}
+.imp-warn{border:1px solid #c9a64e;background:#1a2036;border-radius:12px;padding:9px 11px;font-size:13px;display:flex;flex-direction:column;gap:3px}.imp-warn b{color:#eabf68}
 .imp-sec{margin-top:8px;font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#eabf68}
-.imp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.imp-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut,#a89d90);min-width:0}.imp-f.wide{grid-column:1/-1}
-.imp-in{width:100%;box-sizing:border-box;min-width:0;border-radius:10px;border:1px solid var(--line,#3a3128);background:#0003;color:var(--txt,#f5efe6);padding:9px 10px;font:15px system-ui}
+.imp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.imp-nut{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.imp-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#9aa5c0;min-width:0}.imp-f.wide{grid-column:1/-1}
+.imp-in{width:100%;box-sizing:border-box;min-width:0;border-radius:10px;border:1px solid #2b3553;background:#0b101d;color:#eef1f8;padding:9px 10px;font:15px system-ui}
 .imp-new{font-size:11px;color:#eabf68}
-.imp-chips{display:flex;flex-wrap:wrap;gap:6px}.imp-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#3a3128);background:var(--panel2,#2a241f);border-radius:999px;padding:4px 4px 4px 11px;font-size:13px}
+.imp-chips{display:flex;flex-wrap:wrap;gap:6px}.imp-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid #2b3553;background:#1a2238;border-radius:999px;padding:4px 4px 4px 11px;font-size:13px;color:inherit}
 .imp-chip button{background:none;border:0;color:inherit;font-size:16px;line-height:1;padding:2px 7px;cursor:pointer;opacity:.7}
-.imp-chip.new{border-color:#eabf68;background:rgba(234,191,104,.14)}.imp-chip.new:after{content:'neu';order:-1;font-size:10px;font-weight:700;background:#eabf68;color:#1b1409;border-radius:6px;padding:1px 5px;margin-right:2px}
-.imp-note{font-size:12.5px;color:var(--mut,#a89d90)}.imp-empty{color:var(--mut,#a89d90);font-size:13px}
-.imp-g{border:1px solid var(--line,#3a3128);border-radius:12px;padding:8px 10px;background:var(--panel2,#2a241f)}.imp-gh{font-weight:700;margin-bottom:3px}
-.imp-g ul,.imp-st ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
-.imp-g li{display:grid;grid-template-columns:86px 1fr;gap:8px;font-size:14px}.imp-am{color:#eabf68;font-weight:600}.imp-am.none{color:var(--mut,#a89d90);font-weight:400}
-.imp-st{border:1px solid var(--line,#3a3128);border-radius:12px;padding:9px 10px;background:var(--panel2,#2a241f);display:flex;flex-direction:column;gap:6px}.imp-st.warn{border-color:#d9a63a}
+.imp-chip.new{border-color:#eabf68}.imp-chip.new:before{content:'neu';font-size:10px;font-weight:700;background:#eabf68;color:#1b1409;border-radius:6px;padding:1px 5px;margin-right:2px}
+.imp-chip.imp-pick{padding:5px 12px;cursor:pointer}.imp-chip.imp-pick.on{background:#eabf68;color:#1b1409;border-color:#eabf68;font-weight:700}
+.imp-note{font-size:12.5px;color:#9aa5c0}.imp-empty{color:#9aa5c0;font-size:13px}
+.imp-g{border:1px solid #2b3553;border-radius:12px;padding:8px 10px;background:#1a2238;display:flex;flex-direction:column;gap:6px}.imp-gh{font-weight:700}
+.imp-ir{display:flex;gap:6px;align-items:center}.imp-ia{flex:0 0 92px;color:#eabf68;font-weight:600}.imp-in2{flex:1 1 auto}
+.imp-x{flex:0 0 auto;background:none;border:0;color:#9aa5c0;font-size:20px;line-height:1;padding:2px 8px;cursor:pointer}
+.imp-pa{flex:0 0 auto;border:1px solid #eabf68;background:none;color:#eabf68;border-radius:8px;font-size:12px;padding:5px 7px;cursor:pointer;white-space:nowrap}
+.imp-add{border:1px dashed #3b4668;background:none;color:#eabf68;border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;align-self:flex-start}
+.imp-st{border:1px solid #2b3553;border-radius:12px;padding:9px 10px;background:#1a2238;display:flex;flex-direction:column;gap:7px}.imp-st.warn{border-color:#c9a64e}
 .imp-st-h{display:flex;align-items:center;gap:8px}.imp-n{flex:0 0 26px;height:26px;border-radius:50%;background:#eabf68;color:#1b1409;font-weight:700;display:grid;place-items:center;font-size:13px}
 .imp-sti{font-weight:700}
-.imp-st li{font-size:14px;line-height:1.4;padding-left:14px;position:relative}.imp-st li:before{content:'–';position:absolute;left:2px;color:var(--mut,#a89d90)}
+.imp-st ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.imp-st li{font-size:14px;line-height:1.45;padding-left:14px;position:relative}.imp-st li:before{content:'–';position:absolute;left:2px;color:#9aa5c0}
+.imp-am2{background:rgba(234,191,104,.2);color:#eabf68;border-radius:5px;padding:0 4px;font-weight:600}
+.imp-rg s{opacity:.55}.imp-rg{color:#eabf68;font-weight:600}
 .imp-st-x{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.imp-tm,.imp-ig{font-size:12px;border-radius:999px;padding:3px 9px}.imp-tm{background:#eabf68;color:#1b1409;font-weight:700}.imp-ig{border:1px solid var(--line,#3a3128)}
-.imp-tip{flex:1 0 100%;font-size:13px;color:var(--mut,#a89d90)}
-@media(max-width:700px){.imp-ov{padding:0}.imp-box{height:100%;width:100%;border-radius:0;border:0}}
+.imp-tmw{display:inline-flex}.imp-tm{border:0;border-radius:999px;background:#eabf68;color:#1b1409;font-weight:700;font-size:12.5px;padding:4px 10px;cursor:pointer}
+.imp-ig{border:1px solid #3b4668;background:none;color:inherit;border-radius:999px;font-size:12.5px;padding:4px 10px;cursor:pointer}.imp-ig.own{border-color:#eabf68;color:#eabf68}
+.imp-tmed{flex:1 0 100%;display:flex;gap:6px;align-items:center}.imp-tmed .imp-in{flex:1 1 70px}.imp-tmed select.imp-in{flex:0 0 74px}
+.imp-tip{font-size:13px;color:#9aa5c0}
+.imp-pic{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative}.imp-pic img{width:84px;height:62px;object-fit:cover;border-radius:10px}
+.imp-cover img{width:100%;height:auto;max-height:200px}.imp-ph{width:100%;height:110px;border-radius:12px;background:#0b101d;display:grid;place-items:center;font-size:30px}
+.imp-pic .imp-x{position:absolute;top:2px;left:2px;background:#000a;border-radius:50%;color:#fff;padding:0 7px}
+.imp-fl{border:1px dashed #3b4668;color:#eabf68;border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;position:relative;overflow:hidden}.imp-fl input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+@media(max-width:700px){.imp-ov{padding:0}.imp-box{height:100%;width:100%;border-radius:0;border:0}.imp-nut{grid-template-columns:1fr 1fr}}
 `;document.head.appendChild(st)})();
 
 /* Rezeptseite 3: Nährwerte aus den Zutaten berechnen und ins Tagebuch eintragen */
