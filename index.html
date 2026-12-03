@@ -5221,7 +5221,7 @@ function impReview(keepScroll){
  ${nutBox}
  <div class="imp-sec">Zutaten</div>${ingHtml}
  <div class="imp-sec">Zubereitung</div>${stHtml||'<div class="imp-empty">Keine Schritte</div>'}
- </div><div class="imp-foot"><div class="imp-sum">${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer</div><div class="imp-acts"><button type="button" class="btn" data-imp-tags>🏷 Tags <span class="imp-cnt">${r.tags.length}</span></button><button type="button" class="btn" data-imp-uts>🍴 Utensilien <span class="imp-cnt">${r.utensils.length}</span></button></div><div class="imp-acts"><button type="button" class="btn p" data-imp-save>Speichern</button></div></div></div>`;
+ </div><div class="imp-foot"><div class="imp-sum">${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer</div><div class="imp-acts"><button type="button" class="btn" data-imp-tags>🏷 Tags <span class="imp-cnt">${r.tags.length}</span></button><button type="button" class="btn" data-imp-uts>🍴 Utensilien <span class="imp-cnt">${r.utensils.length}</span></button></div><div class="imp-acts"><button type="button" class="btn" data-imp-stp>🖼 Bilder für die Schritte</button></div><div class="imp-acts"><button type="button" class="btn p" data-imp-save>Speichern</button></div></div></div>`;
  IMP.view='review';const b=o.querySelector('.imp-body');if(b&&keepScroll)b.scrollTop=top;
 }
 /* ---------- Utensilien-Fenster ---------- */
@@ -5233,6 +5233,54 @@ function impUtSheet(){
  <div class="imp-sec">Liste einfügen (mit Komma getrennt)</div><textarea id="imp_ut_ta" rows="3" placeholder="z. B. Pfanne, Topf, Schneebesen" spellcheck="false"></textarea><button type="button" class="btn p" data-imp-utpaste>Utensilien übernehmen</button><div id="imp_ut_res" class="imp-note"></div>
  <div class="imp-sec">Aus deiner Liste</div><input class="imp-in" id="imp_ut_q" type="search" placeholder="Suchen …" autocomplete="off"><div class="imp-chips" id="imp_ut_lib">${lib.map(u=>`<button type="button" class="imp-chip imp-pick ${have.has(lc(u))?'on':''}" data-imp-utpick="${esc(u)}">${esc(u)}</button>`).join('')}</div>
  </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
+}
+
+/* ---------- Schritt-Bilder: Prompt + Collage aufteilen ---------- */
+function impGrid(n){const T={1:[1,1],2:[2,1],3:[2,2],4:[2,2],5:[3,2],6:[3,2],7:[4,2],8:[4,2],9:[3,3],10:[4,3],11:[4,3],12:[4,3]};return T[n]||(n<=16?[4,4]:[5,Math.ceil(n/5)])}
+function impStepPrompt(r){
+ const n=r.steps.length,[C,R]=impGrid(n),K=C*R,byId=new Map();r.ingG.forEach(g=>g.items.forEach(it=>byId.set(it.id,it)));
+ const felder=r.steps.map((st,i)=>{const sents=st.sents.map(x=>impSentSave(x)).filter(Boolean).join(' '),ings=st.ings.map(u=>{const it=byId.get(u.iid);return it?(((u.amt||it.a||'')+' '+it.n).trim()):''}).filter(Boolean).join(', ');
+  return `Feld ${i+1} (Reihe ${Math.floor(i/C)+1}, Spalte ${i%C+1}) – „${st.title}“\n  Handlung: ${sents||'(kein Text)'}\n  Sichtbare Zutaten: ${ings||'nur das, was im Text genannt wird'}`}).join('\n');
+ const fill=K>n?`\nFeld ${n+1}${K>n+1?' bis '+K:''}: das fertig angerichtete Gericht (Platzhalter, wird nicht gebraucht).`:'';
+ const ut=r.utensils&&r.utensils.length?`\nBenutzte Utensilien: ${r.utensils.join(', ')}.`:'';
+ return `Erstelle EIN einziges Bild: eine Collage aus einem Raster mit ${C} Spalten × ${R} Reihe${R>1?'n':''} (${K} gleich große Felder, ${C>R?'Querformat':C===R?'quadratisch':'Hochformat'}), die Felder nur durch dünne weiße Linien getrennt.
+
+Rezept: ${r.t||'(ohne Titel)'}
+
+Jedes Feld zeigt GENAU EINEN Zubereitungsschritt als realistisches Foto. Gleiche Küche, gleiche Töpfe, Pfannen und Schüsseln, gleiches Licht und gleicher Stil in allen Feldern, damit es wie eine Foto-Serie wirkt. Lesereihenfolge: von links nach rechts, Reihe für Reihe.
+
+Wichtig:
+- Zeige in jedem Feld nur das, was in DIESEM Schritt passiert, im Zustand NACH dem Schritt (zum Beispiel geschmolzen, angebraten, vermengt).
+- Nur die genannten Zutaten, in sichtbar passenden Mengen und mit den genannten Geräten. Nichts hinzufügen, was nicht im Schritt steht, und nichts zeigen, was erst in einem späteren Schritt vorkommt.
+- Kein Text, keine Zahlen, keine Pfeile, keine Beschriftungen, keine Logos, keine Personen. Nur Hände sind erlaubt.
+- Alle ${n} Schritte müssen vorkommen, keiner darf fehlen oder doppelt sein.
+
+FELDER:
+${felder}${fill}${ut}
+
+Wenn ein Feld nicht zum Schritt passt, ändere beim nächsten Mal nur dieses Feld und lass die anderen unverändert.`}
+function impStepSheet(msg){
+ const r=IMP.rec,n=r.steps.length,[C,R]=impGrid(n);
+ let o=document.getElementById('imp-sub');if(!o){o=document.createElement('div');o.id='imp-sub';o.className='imp-ov imp-sub';document.body.appendChild(o)}
+ const cv=(document.getElementById('imp_cg')||{}).value||C,rv=(document.getElementById('imp_rg')||{}).value||R;
+ o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Schritt-Bilder"><div class="imp-h"><b>Schritt-Bilder</b><button type="button" data-imp-subx aria-label="Schließen">✕</button></div><div class="imp-body">
+ <div class="imp-sec">1. Prompt für ChatGPT</div><div class="imp-note">Passt sich an die ${n} Schritte dieses Rezepts an. ChatGPT erstellt daraus eine Collage mit ${C} × ${R} Feldern.</div><button type="button" class="btn p" data-imp-stpcopy>✨ Prompt für ${n} Schritte kopieren</button>
+ <div class="imp-sec">2. Collage aufteilen</div><div class="imp-note">Die Collage aus ChatGPT wird in einzelne Bilder geschnitten und in der Reihenfolge den Schritten zugeordnet.</div>
+ <div class="imp-grid"><label class="imp-f">Spalten<input class="imp-in" id="imp_cg" inputmode="numeric" value="${esc(cv)}"></label><label class="imp-f">Reihen<input class="imp-in" id="imp_rg" inputmode="numeric" value="${esc(rv)}"></label></div>
+ <div class="imp-acts"><label class="imp-fl">📷 Collage wählen<input type="file" accept="image/*" data-imp-collfile></label><button type="button" class="imp-add" data-imp-collclip>📋 Einfügen</button></div>
+ <div id="imp_coll_res" class="imp-note">${esc(msg||'')}</div>
+ </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
+}
+function impCollSplit(file){
+ if(!file||!/^image\//.test(file.type||'')){alert('Das ist kein Bild.');return}
+ const r=IMP.rec,n=r.steps.length,C=Math.max(1,Math.min(6,parseInt((document.getElementById('imp_cg')||{}).value)||1)),R=Math.max(1,Math.min(6,parseInt((document.getElementById('imp_rg')||{}).value)||1));
+ if(C*R<n){alert('Das Raster ('+C+' × '+R+') hat weniger Felder als das Rezept Schritte ('+n+').');return}
+ if(r.steps.some(s=>s.img)&&!confirm('Vorhandene Schritt-Bilder werden ersetzt. Weiter?'))return;
+ const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{try{const cw=im.naturalWidth/C,ch=im.naturalHeight/R,ins=Math.round(Math.min(cw,ch)*.012);let k=0;
+  for(let i=0;i<n;i++){const cx=i%C,cy=Math.floor(i/C),sx=cx*cw+ins,sy=cy*ch+ins,sw=cw-2*ins,sh=ch-2*ins,sc=Math.min(1,1000/Math.max(sw,sh)),cv=document.createElement('canvas');cv.width=Math.round(sw*sc);cv.height=Math.round(sh*sc);cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);r.steps[i].img=cv.toDataURL('image/jpeg',.68);k++}
+  URL.revokeObjectURL(u);impSubClose();setTimeout(()=>alert(k+' Bilder wurden den Schritten zugeordnet. Bitte kurz prüfen.'),50)}catch(x){alert('Das Bild konnte nicht aufgeteilt werden.')}};
+ im.onerror=()=>{URL.revokeObjectURL(u);alert('Das Bild konnte nicht gelesen werden.')};im.src=u;
 }
 function impSubClose(){const o=document.getElementById('imp-sub');if(o)o.remove();if(IMP.view==='review')impReview(true)}
 function impTagsOpen(){
@@ -5293,6 +5341,9 @@ document.addEventListener('click',e=>{
  const R_=IMP.rec;
  if(T('[data-imp-tags]')){e.preventDefault();impTagsOpen();return}
  if(b=T('[data-imp-cover]')){e.preventDefault();const names=[];R_.ingG.forEach(g=>g.items.forEach(it=>{if(it.n)names.push(it.n)}));impCopy(impCoverPrompt(R_.t,[R_.c,names.slice(0,6).join(', ')].filter(Boolean).join(' · ')),b);return}
+ if(T('[data-imp-stp]')){e.preventDefault();impStepSheet();return}
+ if(b=T('[data-imp-stpcopy]')){e.preventDefault();impCopy(impStepPrompt(R_),b);return}
+ if(T('[data-imp-collclip]')){e.preventDefault();if(!navigator.clipboard||!navigator.clipboard.read){alert('Die Zwischenablage ist hier nicht verfügbar. Nimm „Collage wählen“.');return}navigator.clipboard.read().then(async items=>{for(const it of items){const ty=(it.types||[]).find(t=>/^image\//.test(t));if(ty){const bl=await it.getType(ty);impCollSplit(new File([bl],'collage.'+ty.split('/')[1],{type:ty}));return}}alert('In der Zwischenablage ist kein Bild.')}).catch(()=>alert('Kein Zugriff auf die Zwischenablage. Nimm „Collage wählen“.'));return}
  if(T('[data-imp-uts]')){e.preventDefault();impUtSheet();return}
  if(T('[data-imp-subx]')){e.preventDefault();impSubClose();return}
  if(b=T('[data-imp-utrm]')){e.preventDefault();R_.utensils.splice(Number(b.dataset.impUtrm),1);impUtSheet();return}
@@ -5335,6 +5386,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  const el=e.target;if(!el||!el.matches)return;
+ if(el.matches('[data-imp-collfile]')&&IMP.rec){impCollSplit(el.files&&el.files[0]);el.value='';return}
  if(el.matches('[data-imp-file]')&&IMP.rec){impImgFile(el.files&&el.files[0],el.dataset.impFile);el.value='';return}
  if(!IMP.rec||IMP.view!=='review')return;const r=IMP.rec,D=el.dataset;
  if(el.matches('select[data-imp-f]')){r[D.impF]=el.value;return}
