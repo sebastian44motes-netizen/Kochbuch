@@ -3190,16 +3190,13 @@ function profileView(){
  const bar=(arr,unit)=>{const mx=Math.max(1,...arr.map(x=>x[1]));return arr.length?arr.map(([k,v])=>`<div class="pf-bar"><span>${esc(k)}</span><i><u style="width:${Math.round(v/mx*100)}%"></u></i><b>${v}</b></div>`).join(''):'<p class="pf-empty">Noch zu wenig Daten.</p>'};
  const stat=(ic,v,l)=>`<div class="pf-st"><span>${ic}</span><b>${v}</b><small>${l}</small></div>`;
  return `<div class="mx-standalone pg-prof">${mxBar()}<div class="mx-main prof-page">
- <div class="pf-hero"><button type="button" class="pf-av" data-pf-avatar aria-label="Bild ändern">${p.avatar}</button><div><h1>${esc(p.name||'Mein Kochprofil')}</h1><p>${s.type.e} ${s.type.l} · ${p.level} · ${p.persons} ${p.persons===1?'Person':'Personen'}</p></div></div>
+ <div class="pf-hero"><button type="button" class="pf-av" data-pf-avatar aria-label="Bild ändern">${p.avatar}</button><div><h1>${esc(p.name||'Mein Kochprofil')}</h1><p>${s.type.e} ${s.type.l}</p></div></div>
  <section class="pf-card pf-type"><span class="pf-te">${s.type.e}</span><div><b>Du bist ein ${s.type.l}</b><p>${s.type.w}</p></div></section>
  <div class="pf-grid">${stat('📚',s.n,'Rezepte')}${stat('🍳',s.cooks,'Mal gekocht')}${stat('♥',s.favs,'Favoriten')}${stat('⏱',s.avg?s.avg+' Min.':'–','Ø Dauer')}${stat('⭐',s.avgScore?s.avgScore+'/100':'–','Ø Bewertung')}${stat('🏆',s.most?esc(s.most.r.t.length>14?s.most.r.t.slice(0,13)+'…':s.most.r.t):'–','am häufigsten')}</div>
  <section class="pf-card"><h2>Deine Küche</h2><h3>Kapitel</h3>${bar(s.chap)}<h3>Länder</h3>${bar(s.land)}<h3>Geräte</h3>${bar(s.dev)}</section>
  <section class="pf-card"><h2>Über mich</h2>
   <label class="pf-f"><span>Name</span><input type="text" id="pf_name" maxlength="30" value="${esc(p.name)}" placeholder="Wie soll dein Profil heißen?"></label>
-  <div class="pf-f"><span>Wir kochen für</span><div class="pf-step"><button type="button" data-pf-persons="-1" aria-label="Eine Person weniger">−</button><b>${p.persons}</b><button type="button" data-pf-persons="1" aria-label="Eine Person mehr">＋</button><em>${p.persons===1?'Person':'Personen'}</em></div></div>
-  <div class="pf-f"><span>Kocherfahrung</span><div class="pf-cs">${PF_LEVELS.map(l=>`<button type="button" class="pf-c ${p.level===l?'on':''}" data-pf-set="level" data-v="${l}">${l}</button>`).join('')}</div></div>
-  <div class="pf-f"><span>Unter der Woche koche ich höchstens</span><div class="pf-cs">${PF_TIMES.map(t=>`<button type="button" class="pf-c ${p.time===t?'on':''}" data-pf-set="time" data-v="${t}">${t===60?'60+':t} Min.</button>`).join('')}</div></div>
- </section>
+</section>
  <section class="pf-card"><h2>Ernährung &amp; Verträglichkeit</h2>
   <div class="pf-f"><span>Ich ernähre mich</span><div class="pf-cs">${pfChips(dietOpts,p.diets,'diets')}</div></div>
   <div class="pf-f"><span>Das vertrage ich nicht / mag ich nicht</span><div class="pf-cs">${p.avoid.map(a=>`<span class="pf-c on pf-x">${esc(a)}<button type="button" data-pf-rm="${esc(a)}" aria-label="${esc(a)} entfernen">×</button></span>`).join('')||'<span class="pf-empty">Noch nichts eingetragen.</span>'}</div><div class="pf-add"><input type="text" id="pf_avoid" maxlength="30" placeholder="z. B. Laktose, Nüsse, Koriander"><button type="button" class="btn p" data-pf-add aria-label="Hinzufügen">＋</button></div><p class="pf-note">Rezepte mit solchen Zutaten bekommen ein ⚠ im Titelbild und in der Vorschau.</p></div>
