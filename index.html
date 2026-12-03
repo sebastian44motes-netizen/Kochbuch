@@ -5545,7 +5545,7 @@ document.addEventListener('click',async e=>{
 /* Open Food Facts: mehrere Produkte auf einmal auswählen und speichern */
 let offMulti=false,offSel=new Map(),offQ='',offBrand='',offPage=1,offMoreOk=false;
 const offNorm=x=>String(x||'').toLocaleLowerCase('de-DE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'');
-function offWarn(p){if(p.kcal==null)return false;const calc=4*(p.protein||0)+4*(p.carbs||0)+9*(p.fat||0);return Math.abs(calc-p.kcal)>Math.max(35,p.kcal*0.3)||(p.protein||0)+(p.carbs||0)+(p.fat||0)>100.5||(p.sugar||0)>(p.carbs||0)+0.5||p.kcal>900}
+function offWarn(p){const nul=v=>v==null||Number.isNaN(v);if(nul(p.kcal)&&nul(p.protein)&&nul(p.carbs)&&nul(p.fat))return true;if((p.qty||0)>1000)return true;if(p.kcal==null)return false;const calc=4*(p.protein||0)+4*(p.carbs||0)+9*(p.fat||0),part=nul(p.protein)||nul(p.carbs)||nul(p.fat);return (!part&&Math.abs(calc-p.kcal)>Math.max(35,p.kcal*0.3))||(p.protein||0)+(p.carbs||0)+(p.fat||0)>100.5||(p.sugar||0)>(p.carbs||0)+0.5||p.kcal>900}
 function offPrep(list,brand){let l=list;if(brand){const b=offNorm(brand);l=l.filter(p=>String(p.brands||'').split(',').some(x=>offNorm(x)===b))}l.forEach(p=>{p.warn=offWarn(p)});return l.filter(p=>!p.warn).concat(l.filter(p=>p.warn))}
 const offKey=(p,i)=>p.code||('i'+i);
 function offBarHtml(){if(!offMulti)return '';const n=offSel.size;return `<div class="off-bar"><button type="button" class="off-save" data-off-msave ${n?'':'disabled'}>${n?n+' speichern':'Produkte antippen'}</button>${offMoreOk?'<button type="button" class="off-more" data-off-more>Mehr Treffer</button>':''}</div>`}
