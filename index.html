@@ -4974,8 +4974,10 @@ function impParse(raw){
  let sec='head',cur=null,ingText=[],stray=0,titleGuess='';
  const SEC_ING=/^\s*#{0,3}\s*(?:zutaten|einkaufsliste)\s*:?\s*$/i,SEC_ST=/^\s*#{0,3}\s*(?:zubereitung|anleitung|schritte|zubereitungsschritte)\s*:?\s*$/i;
  const newStep=title=>{cur={title:title||'',sents:[],tip:'',tm:[],ingNames:[],ings:[],img:''};rec.steps.push(cur);return cur};
+ const NB=lines.map(x=>x.trim()).filter(Boolean);let nbi=-1,autoSt=false;
  lines.forEach(line0=>{
-  const line=line0.trim();if(!line)return;
+  const line=line0.trim();if(!line)return;nbi++;
+  if(sec==='ing'&&/^#{2,4}\s*\S/.test(line)){const nx=NB[nbi+1]||'';if(/[.!]\s*(\[[^\]]*\]\s*)?$/.test(nx)||/[{\[]/.test(nx)||/^\s*(?:[-*•]\s*)?zutaten\s*:/i.test(nx)){sec='steps';autoSt=true}}
   if(SEC_ING.test(line)){sec='ing';return}
   if(SEC_ST.test(line)){sec='steps';return}
   const km=IMP_KEY_RE.exec(line);
@@ -5019,6 +5021,7 @@ function impParse(raw){
  if(!rec.t)W.push('Der Titel fehlt.');
  if(!ingText.length)W.push('Keine Zutaten gefunden.');
  if(!rec.steps.length)W.push('Keine Zubereitung gefunden.');
+ if(autoSt)W.push('Die Zeile „Zubereitung:“ fehlte im Text, die Schritte wurden trotzdem erkannt.');
  if(!rec.srv){rec.srv=4;W.push('Portionen fehlen, es wurden 4 angenommen.')}
  /* Zutaten in Gruppen und Zeilen (Menge + Name) */
  let g=null;
@@ -5101,6 +5104,7 @@ Regeln:
 - Kapitel: genau eines aus dieser Liste: ${ch}.
 - Keine Zeilen für Tags, Utensilien oder Nährwerte.
 - Zutaten: Menge IMMER vorne („300 g Mehl“), Einheiten wie g, ml, EL, TL, Stück. Gruppen mit „## Name“ nur, wenn das Rezept Teile hat (z. B. Teig, Füllung), sonst weglassen. Keine Zusätze in Klammern wie „(Raumtemperatur)“.
+- Die Abschnitte heißen genau „Zutaten:“ und „Zubereitung:“, jeweils als eigene Zeile. „Zubereitung:“ darf nie fehlen.
 - Zubereitung: jeder Schritt beginnt mit „## “ und einer kurzen Überschrift, die das GANZE Schritt-Thema beschreibt (z. B. „Teig zubereiten“, nicht „Mehl sieben“). Darunter ein Satz pro Zeile mit „- “.
 - Hinter jede Zutat im Satz die Menge, die in DIESEM Schritt gebraucht wird, in geschweiften Klammern: „Mehl {250 g} sieben“. Wird eine Zutat auf mehrere Schritte verteilt, steht in jedem Schritt nur der jeweilige Anteil (zusammen ergibt es die Menge aus der Zutatenliste).
 - Unter jedem Schritt eine Zeile „Zutaten:“ mit allen Zutaten dieses Schritts samt Menge dieses Schritts („250 g Mehl, 2 Eier“), Namen genau wie in der Zutatenliste.
