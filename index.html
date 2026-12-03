@@ -6076,9 +6076,13 @@ async function trPullAll(){if(!S.user||!S.api.allTr)return 0;await trWait();cons
 
 /* ---------- Bilder aus einem Backup übernehmen (nur fehlende, Rezepte bleiben unverändert) ---------- */
 /* Nur Bilder sichern: jedes Bild mit seiner festen Kennung, damit es am anderen Gerät genau beim richtigen Rezept landet */
-async function exportImages(status){await dbReady();await recipeDbQueue;
+const SENT_KEY='kbsync_imgsent_v1';
+function sentSet(){try{return new Set(JSON.parse(localStorage.getItem(SENT_KEY)||'[]'))}catch(e){return new Set()}}
+function sentSave(set){try{localStorage.setItem(SENT_KEY,JSON.stringify([...set]))}catch(e){}}
+function newImgCount(){let n=0;try{const sent=sentSet(),seen=new Set();recipeSignatures.forEach(sig=>{(sig.match(/kbimg:[0-9a-f]+/g)||[]).forEach(t=>{if(knownImageTokens.has(t)&&!sent.has(t)&&!seen.has(t)){seen.add(t);n++}})})}catch(e){}return n}
+async function exportImages(status,onlyNew){await dbReady();await recipeDbQueue;
   const used=new Set();recipeSignatures.forEach(sig=>{(sig.match(/kbimg:[0-9a-f]+/g)||[]).forEach(t=>{if(knownImageTokens.has(t))used.add(t)})});
-  const toks=[...used];if(!toks.length){status('Auf diesem Gerät sind keine Bilder gespeichert.');return}
+  const sent=sentSet();const toks=[...used].filter(t=>!onlyNew||!sent.has(t));if(!toks.length){status(onlyNew?'Keine neuen Bilder seit dem letzten Herunterladen.':'Auf diesem Gerät sind keine Bilder gespeichert.');return}
   const MAX=60e6,day=new Date().toISOString().slice(0,10),parts=[];let cur={},size=0,done=0;
   for(let i=0;i<toks.length;i+=20){const g=toks.slice(i,i+20);
     const blobs=await Promise.all(g.map(t=>idbRequest(recipeDb.transaction(IMAGE_STORE,'readonly').objectStore(IMAGE_STORE).get(t)).catch(()=>null)));
@@ -6087,6 +6091,7 @@ async function exportImages(status){await dbReady();await recipeDbQueue;
   if(Object.keys(cur).length)parts.push(cur);
   for(let i=0;i<parts.length;i++){const name=parts.length>1?'Kochbuch-Bilder-'+day+'-Teil-'+(i+1)+'-von-'+parts.length+'.json':'Kochbuch-Bilder-'+day+'.json';
     downloadBlob(new Blob([JSON.stringify({app:'Mein Kochbuch',format:'bilder-1',exportedAt:new Date().toISOString(),part:i+1,parts:parts.length,images:parts[i]})],{type:'application/json'}),name);if(i<parts.length-1)await new Promise(r=>setTimeout(r,900))}
+  {const s2=sentSet();toks.forEach(t=>s2.add(t));sentSave(s2)}
   status('Fertig: '+done+' Bilder'+(parts.length>1?' in '+parts.length+' Dateien. Am anderen Gerät alle Teile auf einmal auswählen.':'.')+' Am anderen Gerät über „Bilder einspielen“ laden.')}
 async function importImages(files,status){await dbReady();await recipeDbQueue;let found=0,stored=0;
   const need=new Set();recipeSignatures.forEach(sig=>{(sig.match(/kbimg:[0-9a-f]+/g)||[]).forEach(t=>{if(!knownImageTokens.has(t))need.add(t)})});
@@ -6119,8 +6124,8 @@ function cardHtml(){const H='<h2><span>☁️</span> Sync zwischen Geräten</h2>
   const t=S.last?new Date(S.last).toLocaleString('de-DE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   const dot=S.status==='err'?'err':S.status==='busy'||!S.ready?'busy':'on';const line=S.msg||(!S.ready?'Verbindet …':'Aktiv'+(t?' · zuletzt '+t:''));const miss=missing();
   return H+'<div class="kbs-status"><span class="kbs-dot '+dot+'" aria-hidden="true"></span><div><b>'+esc(S.user.email||S.user.name)+'</b><small>'+esc(line)+'</small></div></div>'+
-   '<p class="set-note">Rezepte hier: <b>'+(hasDB()?R.length:0).toLocaleString('de-DE')+'</b>'+(S.cloudCount!=null?' · in der Cloud: <b>'+S.cloudCount.toLocaleString('de-DE')+'</b>':'')+'<br>Tracker hier: <b>'+(trOk()?TRF.length:0).toLocaleString('de-DE')+'</b> Lebensmittel, <b>'+(trOk()?TRD.length:0).toLocaleString('de-DE')+'</b> Tagebuch-Einträge'+(S.trCloud?' · in der Cloud: <b>'+S.trCloud.f.toLocaleString('de-DE')+'</b> / <b>'+S.trCloud.d.toLocaleString('de-DE')+'</b>':'')+'</p><p class="set-note">Änderungen an Rezepten erscheinen nach wenigen Sekunden auf deinen anderen Geräten. Bilder werden nicht übertragen.'+(miss?' Auf diesem Gerät '+(miss===1?'fehlt noch <b>1</b> Bild':'fehlen noch <b>'+miss.toLocaleString('de-DE')+'</b> Bilder')+'. Am anderen Gerät „Nur Bilder herunterladen“ tippen und die Datei hier über „Bilder einspielen“ laden.':'')+'</p>'+
-   '<div class="kbs-btns"><button type="button" data-kbs="imgout">⬇ Nur Bilder herunterladen</button><label>🖼️ Bilder einspielen<input type="file" accept=".json,application/json" multiple data-kbs-img></label><button type="button" data-kbs="now">Jetzt abgleichen</button><button type="button" data-kbs="out">Abmelden</button></div><p class="set-status" id="kbsImgStatus" role="status"></p>'}
+   '<p class="set-note">Rezepte hier: <b>'+(hasDB()?R.length:0).toLocaleString('de-DE')+'</b>'+(S.cloudCount!=null?' · in der Cloud: <b>'+S.cloudCount.toLocaleString('de-DE')+'</b>':'')+'<br>Tracker hier: <b>'+(trOk()?TRF.length:0).toLocaleString('de-DE')+'</b> Lebensmittel, <b>'+(trOk()?TRD.length:0).toLocaleString('de-DE')+'</b> Tagebuch-Einträge'+(S.trCloud?' · in der Cloud: <b>'+S.trCloud.f.toLocaleString('de-DE')+'</b> / <b>'+S.trCloud.d.toLocaleString('de-DE')+'</b>':'')+'</p><p class="set-note">Änderungen an Rezepten erscheinen nach wenigen Sekunden auf deinen anderen Geräten. Bilder werden nicht übertragen.'+(miss?' Auf diesem Gerät '+(miss===1?'fehlt noch <b>1</b> Bild':'fehlen noch <b>'+miss.toLocaleString('de-DE')+'</b> Bilder')+'. Am anderen Gerät „Nur neue Bilder“ (oder „Alle Bilder“) tippen und die Datei hier über „Bilder einspielen“ laden.':'')+'</p>'+
+   '<div class="kbs-btns"><button type="button" data-kbs="imgnew">⬇ Nur neue Bilder ('+newImgCount()+')</button><button type="button" data-kbs="imgout">⬇ Alle Bilder</button><label>🖼️ Bilder einspielen<input type="file" accept=".json,application/json" multiple data-kbs-img></label><button type="button" data-kbs="now">Jetzt abgleichen</button><button type="button" data-kbs="out">Abmelden</button></div><p class="set-status" id="kbsImgStatus" role="status"></p>'}
 let lastHtml='';
 function paint(){const c=document.getElementById('kbSyncCard');if(!c)return;const h=cardHtml();if(h!==lastHtml||!c.firstChild){if(c.contains(document.activeElement)&&h===lastHtml)return;const st=(c.querySelector('#kbsImgStatus')||{}).textContent||'';lastHtml=h;c.innerHTML=h;const s2=c.querySelector('#kbsImgStatus');if(s2&&st)s2.textContent=st}}
 new MutationObserver(()=>{const c=document.getElementById('kbSyncCard');if(c&&!c.firstChild){lastHtml='';paint()}}).observe(document.documentElement,{childList:true,subtree:true});
@@ -6128,7 +6133,7 @@ setInterval(paint,2000);
 document.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('[data-kbs-img]');if(!i||!i.files||!i.files.length)return;const st=document.getElementById('kbsImgStatus');importImages([...i.files],t=>{if(st)st.textContent=t}).catch(err=>{if(st)st.textContent='Fehler: '+(err&&err.message||err)})});
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-kbs]');if(!b)return;e.preventDefault();const a=b.dataset.kbs;
   if(a==='in'){S.err='';setStatus('busy','');try{await loadApi();await S.api.signIn()}catch(err){S.err=(err&&err.code==='auth/unauthorized-domain')?'Diese Adresse ist in Firebase noch nicht freigegeben.':(err&&err.code==='auth/popup-closed-by-user')?'':'Anmeldung fehlgeschlagen: '+(err&&(err.code||err.message)||err);setStatus('off','')}}
-  else if(a==='imgout'){b.disabled=true;const st=document.getElementById('kbsImgStatus');exportImages(t=>{if(st)st.textContent=t}).catch(err=>{if(st)st.textContent='Fehler: '+(err&&err.message||err)}).finally(()=>{b.disabled=false})}
+  else if(a==='imgout'||a==='imgnew'){b.disabled=true;const st=document.getElementById('kbsImgStatus');exportImages(t=>{if(st)st.textContent=t},a==='imgnew').catch(err=>{if(st)st.textContent='Fehler: '+(err&&err.message||err)}).finally(()=>{b.disabled=false})}
   else if(a==='out'){if(!confirm('Abmelden? Die Rezepte bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.'))return;try{await S.api.signOut()}catch(err){}}
   else if(a==='now'){b.disabled=true;try{const n=(await pullAll()||0)+(await trPullAll()||0);stop();state.since=Math.max(0,clock-86400000);saveState();start();toast(n?n+' Rezepte aktualisiert.':'Alles auf dem neuesten Stand.')}catch(err){console.error(err);setStatus('err','Abgleich fehlgeschlagen: '+(err&&(err.code||err.message)||err))}}},true);
 
