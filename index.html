@@ -2636,7 +2636,7 @@ document.addEventListener('click',e=>{
  const q=e.target.closest&&e.target.closest('[data-ut-quick]');
  if(q){const add=document.querySelector('[data-a="add-utensil"]'),box=document.getElementById('utensil-editor');if(add&&box){add.click();const rows=box.querySelectorAll('.editable-utensil'),last=rows[rows.length-1];if(last){const inp=last.querySelector('.utensil-name');if(inp)inp.value=q.dataset.utQuick;}q.remove();}}
 });
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cover-prompt]');if(!b)return;e.preventDefault();const g=id=>(document.getElementById(id)||{}).value||'';const names=g('f_i').split('\n').map(x=>x.replace(/^\s*(?:[-*•]|##)\s*/,'').trim()).filter(x=>x&&!x.startsWith('## ')).slice(0,6).join(', ');impCopy(impCoverPrompt(g('f_t'),[g('f_c'),names].filter(Boolean).join(' · ')),b)});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cover-prompt]');if(!b)return;e.preventDefault();const g=id=>(document.getElementById(id)||{}).value||'';const names=g('f_i').split('\n').map(x=>x.replace(/^\s*(?:[-*•]|##)\s*/,'').trim()).filter(x=>x&&!x.startsWith('## ')).slice(0,14).join(', ');impCopy(impCoverPrompt(g('f_t'),[g('f_c'),names].filter(Boolean).join(' · ')),b)});
 document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('[data-ut-paste]')))return;e.stopImmediatePropagation();e.preventDefault();const ta=$('#ut-paste'),res=$('#ut-paste-res');if(!ta)return;const tokens=[...new Set(ta.value.split(/[,;\n]+/).map(x=>x.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean))];if(!tokens.length){if(res)res.textContent='Bitte zuerst Utensilien einfügen.';return}
  const N=x=>String(x).toLocaleLowerCase('de-DE').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim(),lib=utensilLib(),map=new Map();lib.forEach(u=>{const k=N(u);if(!map.has(k))map.set(k,u)});
  const sel=utSelected()||[],has=t=>sel.some(x=>N(x)===N(t));let hit=0,had=0;const fresh=[];
@@ -4989,24 +4989,37 @@ function impNum(a){const m=String(a||'').match(/^\s*(\d+(?:[.,]\d+)?|[½¼¾⅓�
 function impTN(t){return String(t||'').replace(/(\d)\s*(minuten|minute|min)(?![a-zäöüß])/gi,'$1 min').replace(/(\d)\s*(sekunden|sekunde|sec)(?![a-zäöüß])/gi,'$1 sek').replace(/(\d)\s*(stunden|stunde|std)(?![a-zäöüß])/gi,'$1 h')}
 function impSentSave(raw){return impTN(String(raw||'').replace(/\s*\{[^}]*\}/g,'').replace(IMP_RANGE,'$2$3').replace(/\s+([.,;:!?])/g,'$1').replace(/\s+/g,' ').trim())}
 function impSentHtml(raw){return esc(impTN(raw)).replace(IMP_RANGE,'<span class="imp-rg"><s>$1-</s>$2</span>$3').replace(/\{([^}]*)\}/g,'<mark class="imp-am2">$1</mark>')}
-function impCoverPrompt(t,x){t=String(t||'').trim()||'[Rezeptname]';x=String(x||'').trim()||'(keine Angabe)';return `Du bist Art Director für mein digitales Kochbuch. Erstelle für das Rezept unten EIN Cover-Bild, direkt als Bild, ohne Rückfragen.
+function impCoverPrompt(t,x){t=String(t||'').trim()||'[Rezeptname]';x=String(x||'').trim()||'(keine Angabe)';return `Du bist Art Director für mein digitales Kochbuch. Erstelle für das Rezept unten EIN Cover-Bild, direkt als Bild, ohne Rückfragen. Ich kenne das Thema nicht und will nicht überlegen. Du findest es selbst anhand des Rezepts.
 
 MEIN REZEPT
 Titel: ${t}
-Besonderheiten: ${x}
+Kategorie und Zutaten: ${x}
 
-SCHRITT 1 – THEMA WÄHLEN (nur kurz überlegen, nicht ausgeben)
-Wähle die stärkste Geschichte, die zu diesem Rezept passt, in dieser Reihenfolge:
-1. Herkunft oder Kultur des Gerichts (z. B. Griechenland → Santorini-Terrasse und blau-weiße Kacheln, Italien → Trattoria, Türkei → Basar und Kupfergeschirr, Mexiko, Japan, Indien, Skandinavien …)
-2. Jahreszeit oder Fest (Winter/Weihnachten, Frühling, Sommer, Herbst, Ostern, Halloween, Silvester, Geburtstag)
-3. Anlass oder Zubereitungsart (Grill/BBQ, Party, Picknick, Brunch, Camping, Streetfood, Omas Küche, Fast Food, Backstube)
-4. Ist nichts davon klar, erfinde eine eigene, passende und überraschende Szene.
-Verwende NICHT einfach eine Holztisch-Küche. Jedes Cover braucht eine eigene Welt.
+SCHRITT 1 – THEMA SELBST FINDEN (nur intern überlegen)
+a) Lies den Titel wie ein Detektiv. Welche Wörter verraten Herkunft, Region, Stadt, Fest, Jahreszeit, Stil oder Anlass? Beispiele:
+- Franzbrötchen → Hamburg, Hafen, Elbphilharmonie
+- Bifteki, Tzatziki → Griechenland, Santorini, blau-weiße Kacheln
+- Schwarzwälder → Schwarzwald, Kuckucksuhr, Kirschbäume
+- Spekulatius, Glühwein, Lebkuchen → Weihnachtsmarkt, Nikolaus, Advent
+- American Cookies, Burger, Pancakes → US-Diner, Route 66, Fast-Food-Neon
+- Kaiserschmarrn → Alpenhütte, Österreich, Berge
+- Tiramisu, Pasta, Pizza → Italien, Trattoria, Venedig
+- Currywurst, Pommes → Imbiss, Streetfood, Stadt bei Nacht
+- Eis, Lollis, Limonade → Sommer, Strand, Freibad, Kirmes
+- Kürbis, Apfel, Karamell → Herbst, Erntezeit, Hofladen
+b) Sammle für dich 4 mögliche Themen aus diesen Bereichen:
+1. Herkunft: Land, Region oder Stadt
+2. Fest oder Jahreszeit: Weihnachten, Ostern, Halloween, Silvester, Karneval, Oktoberfest, Sommer, Herbst, Geburtstag
+3. Ort oder Anlass: Grillabend, Picknick, Brunch, Campingplatz, Berghütte, Café in Paris, Omas Küche, Backstube, Kinderparty, Streetfood
+4. Eine Zutat als Hauptfigur: Obstgarten, Gewürzbasar, Kräutergarten, Schokoladenfabrik
+5. Epoche oder Stil: 50er-Diner, Vintage-Bäckerei, Retro, Märchen
+c) Wähle das Thema mit der stärksten Verbindung zum Namen oder zur Herkunft. Bei Gleichstand nimm das, das am besten aussieht und das du in diesem Chat noch nicht benutzt hast.
+d) Das Thema bestimmt Ort, Requisiten, Geschirr, Licht, Farbwelt und Schriftstil. Keine neutrale Holztisch-Küche. Jedes Cover bekommt eine eigene Welt.
 
 SCHRITT 2 – BILD
 - Format: Hochkant 3:4.
 - Hauptmotiv: das fertige Gericht, appetitlich, fotorealistisch, mit sichtbarer Textur, Dampf oder Glanz, in der Bildmitte bis unteres Drittel. Es muss auf den ersten Blick erkennbar sein, was es ist.
-- Hintergrund und Requisiten passen zum gewählten Thema (Geschirr, Tischdecke, Licht, Dekoration, Landschaft, Jahreszeit).
+- Hintergrund und Requisiten passen zum gewählten Thema.
 - Farbwelt, Licht und Stimmung folgen dem Thema, zum Beispiel warmes Kerzenlicht, Mittelmeer-Sonne, Neonlicht, Nebel im Herbst, Funken am Grill.
 - Titel: Der Rezeptname steht GENAU so geschrieben, wie oben angegeben, im oberen Drittel, gut lesbar, mit allen Umlauten richtig. Der Schriftstil passt zum Thema (zum Beispiel Kachel-Schrift, Kreide, Retro-Diner-Neon, Holzbrandschrift, Vintage-Etikett, Comic) und ist bei jedem Rezept ein anderer. Ein kleiner Untertitel ist erlaubt, sonst KEIN weiterer Text.
 - Wichtige Teile (Titel und Gericht) liegen mit Abstand zum Rand, damit nichts abgeschnitten wird, wenn das Bild zugeschnitten wird.
@@ -5015,7 +5028,10 @@ SCHRITT 2 – BILD
 SCHRITT 3 – ABWECHSLUNG
 Wenn du in diesem Chat schon Cover für mich gemacht hast, wähle bewusst eine andere Farbwelt, einen anderen Schriftstil, eine andere Perspektive und eine andere Szene als bei den vorherigen. Ähnliche Gerichte (zum Beispiel mehrere Kekse) bekommen trotzdem verschiedene Themen: einmal Weihnachtsmarkt, einmal Omas Küche, einmal Café in Paris.
 
-Gib nur das Bild aus. Schreibe danach in EINER Zeile, welches Thema du gewählt hast.`}
+AUSGABE
+Gib nur das Bild aus. Schreibe danach genau EINE Zeile in diesem Format:
+Thema: [gewähltes Thema] · Grund: [warum es zum Rezept passt, in einem kurzen Halbsatz] · Alternativen: [Thema 2] / [Thema 3]
+Wenn ich danach „anders" schreibe, erstelle das Cover neu mit einer der Alternativen.`}
 function impAutoTm(st){const re=/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:sek(?:unden?)?|min(?:uten?)?|std\.?|stunden?|h)(?![a-zäöüß])(?:\s*(?:und\s*)?\d+\s*min(?:uten?)?(?![a-zäöüß]))?/gi;(st.sents||[]).forEach(t=>{let m;re.lastIndex=0;while((m=re.exec(String(t).replace(/\{[^}]*\}/g,'')))){const d=impDur(m[0]);if(!d||!d.ok||!(d.s>0))continue;if(st.tm.some(x=>x.s===d.s))continue;if(st.tm.length>=4)return;st.tm.push({s:d.s,n:String(st.title||'').slice(0,30)})}})}
 function impParse(raw){
  const lines=impClean(raw).split('\n'),W=[],rec={t:'',srv:0,srvLabel:'',time:0,c:'',tags:[],utensils:[],nut:null,note:'',img:'',ingG:[],steps:[]};
@@ -5360,7 +5376,7 @@ document.addEventListener('click',e=>{
  if(!IMP.rec)return;
  const R_=IMP.rec;
  if(T('[data-imp-tags]')){e.preventDefault();impTagsOpen();return}
- if(b=T('[data-imp-cover]')){e.preventDefault();const names=[];R_.ingG.forEach(g=>g.items.forEach(it=>{if(it.n)names.push(it.n)}));impCopy(impCoverPrompt(R_.t,[R_.c,names.slice(0,6).join(', ')].filter(Boolean).join(' · ')),b);return}
+ if(b=T('[data-imp-cover]')){e.preventDefault();const names=[];R_.ingG.forEach(g=>g.items.forEach(it=>{if(it.n)names.push(it.n)}));impCopy(impCoverPrompt(R_.t,[R_.c,names.slice(0,14).join(', ')].filter(Boolean).join(' · ')),b);return}
  if(T('[data-imp-stp]')){e.preventDefault();impStepSheet();return}
  if(b=T('[data-imp-stpcopy]')){e.preventDefault();impCopy(impStepPrompt(R_),b);return}
  if(T('[data-imp-collclip]')){e.preventDefault();if(!navigator.clipboard||!navigator.clipboard.read){alert('Die Zwischenablage ist hier nicht verfügbar. Nimm „Collage wählen“.');return}navigator.clipboard.read().then(async items=>{for(const it of items){const ty=(it.types||[]).find(t=>/^image\//.test(t));if(ty){const bl=await it.getType(ty);impCollSplit(new File([bl],'collage.'+ty.split('/')[1],{type:ty}));return}}alert('In der Zwischenablage ist kein Bild.')}).catch(()=>alert('Kein Zugriff auf die Zwischenablage. Nimm „Collage wählen“.'));return}
