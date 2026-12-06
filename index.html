@@ -4989,12 +4989,13 @@ function impNum(a){const m=String(a||'').match(/^\s*(\d+(?:[.,]\d+)?|[½¼¾⅓�
 function impTN(t){return String(t||'').replace(/(\d)\s*(minuten|minute|min)(?![a-zäöüß])/gi,'$1 min').replace(/(\d)\s*(sekunden|sekunde|sec)(?![a-zäöüß])/gi,'$1 sek').replace(/(\d)\s*(stunden|stunde|std)(?![a-zäöüß])/gi,'$1 h')}
 function impSentSave(raw){return impTN(String(raw||'').replace(/\s*\{[^}]*\}/g,'').replace(IMP_RANGE,'$2$3').replace(/\s+([.,;:!?])/g,'$1').replace(/\s+/g,' ').trim())}
 function impSentHtml(raw){return esc(impTN(raw)).replace(IMP_RANGE,'<span class="imp-rg"><s>$1-</s>$2</span>$3').replace(/\{([^}]*)\}/g,'<mark class="imp-am2">$1</mark>')}
-const IMP_COV={persp:['Draufsicht senkrecht von oben (Flat Lay), das Gericht mittig, Zutaten und Requisiten rundherum angeordnet','Makro-Nahaufnahme, das Gericht füllt fast das ganze Bild, geringe Schärfentiefe','Augenhöhe, ganz flach über der Tischkante, das Gericht groß im Vordergrund','45-Grad-Schrägblick wie in einem Kochbuch, ein Teil des Gerichts angeschnitten','Froschperspektive von unten, das Gericht wirkt monumental','Streng symmetrisch von vorn, mittig, wie ein Produktfoto','Leicht schräge Kamera (Dutch Angle), dynamisch, mit Bewegung wie fallenden Krümeln oder Zucker'],
- bg:['kräftig einfarbige Studiowand (satte Farbe, die zum Gericht kontrastiert)','farbig gestrichene Holzbretter','Marmor oder Stein, kühl und edel','Kraftpapier oder Backpapier mit Mehlspuren','gemustertes Tuch oder Tischdecke (Karo, Blumen, Streifen), füllt den ganzen Hintergrund','Kachelwand oder Mosaik','Tafel mit Kreide-Zeichnungen','dunkler Schiefer mit Dampf und Rauch','Natur als Hintergrund: Moos, Blätter, Sand, Schnee oder Heu, passend zum Thema','Zeitungspapier, Retro-Tapete oder Zeichenpapier','Metall, Emaille-Geschirr, Backblech','Regal oder Vorratskammer mit Gläsern und Zutaten in Unschärfe'],
- style:['Food-Fotografie, realistisch, weiches Studiolicht','Food-Fotografie, realistisch, hartes Seitenlicht mit starken Schatten','Food-Fotografie, realistisch, Neon- oder Farblicht (zwei Farben)','Retro-Werbeplakat aus den 50ern, gemalte Illustration','Ölgemälde im Stil eines Stilllebens','Papier-Collage und Scherenschnitt mit Schatten','Aquarell-Illustration mit Tusche-Linien','Pop-Art mit kräftigen Farben und Rasterpunkten','Linoldruck oder Siebdruck, wenige Farben','Miniatur-Diorama mit Tilt-Shift-Effekt','Hochwertiges 3D-Render, glänzend, leicht überzeichnet']};
-function impCovPick(){const out={};let last={};try{last=JSON.parse(localStorage.getItem('kochbuch_cover_last_v1')||'{}')||{}}catch(e){}
+const IMP_COV={persp:['leicht von oben im 45-Grad-Winkel, das Gericht groß im Vordergrund','Augenhöhe, tief über dem Tisch, Gericht im Vordergrund, Kulisse dahinter','nah und angeschnitten, das Gericht füllt zwei Drittel des Bildes','Weitwinkel, Gericht vorn, die Umgebung nimmt viel Platz ein','leicht von der Seite mit Blick über das Gericht hinweg in die Szene'],
+ ort:['Terrasse, Balkon oder Dachterrasse mit Ausblick auf die Umgebung','Markt oder Basar mit Ständen, Kisten und Ware im Hintergrund','gemütlicher Innenraum mit Fenster, Regalen und handwerklichen Requisiten','Innenhof, Garten oder Hof mit Pflanzen, Mauern und Gartenmöbeln','Küche, Backstube oder Werkstatt der Region','Strand, Hafen, See oder Fluss mit Wasser im Hintergrund','Wiese, Feld, Wald oder Berghütte in der Natur','enge Gasse, Straßenstand oder Imbiss mit Lichterketten'],
+ licht:['warme goldene Stunde kurz vor Sonnenuntergang','heller Vormittag mit klarem Sonnenlicht','blaue Stunde mit warmen Lampen im Vordergrund','Nacht mit Kerzen, Laternen und Lichtern','kühler Morgennebel mit sanftem Licht','Mittagssonne mit kräftigen Schatten','Regen oder Schnee draußen, drinnen warmes Licht','Sonnenaufgang mit rosa und orangem Himmel'],
+ farbe:['Rot, Gold und Cremeweiß','Türkis, Weiß und Sonnengelb','Grün, Holzbraun und Ocker','Blau, Silber und Weiß','Orange, Terrakotta und Sand','Violett, Rosa und Gold','Dunkelgrün, Rot und Messing','Pastellfarben, Mint und Rosé']};
+function impCovPick(){const out={};let last={};try{last=JSON.parse(localStorage.getItem('kochbuch_cover_last_v2')||'{}')||{}}catch(e){}
  Object.keys(IMP_COV).forEach(k=>{const a=IMP_COV[k];let i=Math.floor(Math.random()*a.length),tries=0;while(a.length>1&&i===last[k]&&tries++<8)i=Math.floor(Math.random()*a.length);out[k]=a[i];last[k]=i});
- try{localStorage.setItem('kochbuch_cover_last_v1',JSON.stringify(last))}catch(e){}return out}
+ try{localStorage.setItem('kochbuch_cover_last_v2',JSON.stringify(last))}catch(e){}return out}
 function impCoverPrompt(t,x){t=String(t||'').trim()||'[Rezeptname]';x=String(x||'').trim()||'(keine Angabe)';const pk=impCovPick();return `Du bist Art Director für mein digitales Kochbuch. Erstelle für das Rezept unten EIN Cover-Bild, direkt als Bild, ohne Rückfragen. Ich kenne das Thema nicht und will nicht überlegen. Du findest es selbst anhand des Rezepts.
 
 MEIN REZEPT
@@ -5003,47 +5004,42 @@ Kategorie und Zutaten: ${x}
 
 SCHRITT 1 – THEMA SELBST FINDEN (nur intern überlegen)
 a) Lies den Titel wie ein Detektiv. Welche Wörter verraten Herkunft, Region, Stadt, Fest, Jahreszeit, Stil oder Anlass? Beispiele:
-- Franzbrötchen → Hamburg, Hafen, Backstube
-- Bifteki, Tzatziki → Griechenland, Mittelmeer-Tavernen-Tisch
+- Pide, Börek, Köfte → Türkei, Istanbul, Bosporus, Basar
+- Bifteki, Tzatziki → Griechenland, Mittelmeer-Taverne
+- Franzbrötchen → Hamburg, Hafen
 - Schwarzwälder → Schwarzwald, Kuckucksuhr, Kirschen
-- Spekulatius, Glühwein, Lebkuchen → Advent, Weihnachtsmarkt, Nikolaus
+- Spekulatius, Glühwein, Lebkuchen → Advent, Weihnachtsmarkt
 - American Cookies, Burger, Pancakes → US-Diner, Route 66
 - Kaiserschmarrn → Alpenhütte, Österreich
 - Tiramisu, Pasta, Pizza → Italien, Trattoria
 - Currywurst, Pommes → Imbiss, Streetfood
 - Eis, Lollis, Limonade → Sommer, Freibad, Kirmes
 - Kürbis, Apfel, Karamell → Herbst, Erntezeit, Hofladen
-b) Sammle für dich 4 mögliche Themen: Herkunft (Land, Region, Stadt) · Fest oder Jahreszeit · Ort oder Anlass (Grillabend, Picknick, Brunch, Camping, Berghütte, Omas Küche, Backstube, Kinderparty) · Zutat als Hauptfigur (Obstgarten, Gewürzbasar, Kräutergarten) · Epoche oder Stil (50er-Diner, Vintage, Märchen).
+b) Sammle für dich 4 mögliche Themen: Herkunft (Land, Region, Stadt) · Fest oder Jahreszeit · Ort oder Anlass (Grillabend, Picknick, Brunch, Camping, Berghütte, Omas Küche, Backstube, Kinderparty) · Zutat als Hauptfigur · Epoche oder Stil.
 c) Wähle das Thema mit der stärksten Verbindung zum Namen oder zur Herkunft. Bei Gleichstand nimm das, das du in diesem Chat noch nicht benutzt hast.
-d) Das Thema bestimmt NUR Requisiten, Dekoration, Geschirr und die Farbstimmung. Es bestimmt NICHT den Hintergrund. Das Thema wird durch Gegenstände erzählt (zum Beispiel Kuckucksuhr, Tavernen-Keramik, Weihnachtssterne), nicht durch eine Kulisse.
 
-SCHRITT 2 – BILDREGIE (verbindlich für dieses Cover, nicht ändern)
-- Perspektive: ${pk.persp}
-- Hintergrund: ${pk.bg}
-- Stil: ${pk.style}
-Diese drei Vorgaben sind gesetzt, damit meine Cover sich deutlich unterscheiden. Verbinde sie mit dem Thema aus Schritt 1.
-
-VERBOTEN (kommt bei mir viel zu oft vor)
-- Blick aus dem Fenster oder auf eine Stadt, Skyline, Straße oder Landschaft hinter dem Tisch.
-- Wahrzeichen im Hintergrund (Eiffelturm, Big Ben, Kolosseum und so weiter).
-- Café-Terrasse oder Bistrotisch bei Dämmerung mit unscharfen Lichtern.
-- Rustikaler Holztisch als Standard.
-- Immer dieselbe goldene Schreibschrift.
+SCHRITT 2 – SZENE (für dieses Cover gesetzt, damit meine Cover sich unterscheiden)
+- Kameraperspektive: ${pk.persp}
+- Ort der Szene (passend zum Thema, in der Region des Gerichts): ${pk.ort}
+- Licht und Tageszeit: ${pk.licht}
+- Farbwelt: ${pk.farbe}
+Setze das Thema aus Schritt 1 an diesem Ort mit diesem Licht und dieser Farbwelt um. Wenn die Vorgaben nicht ganz zum Thema passen, passe sie so wenig wie möglich an.
 
 SCHRITT 3 – BILD
-- Format: Hochkant 3:4.
-- Hauptmotiv: das fertige Gericht, appetitlich, mit sichtbarer Textur, Dampf oder Glanz. Es muss auf den ersten Blick erkennbar sein, was es ist.
-- Titel: Der Rezeptname steht GENAU so geschrieben, wie oben angegeben, im oberen Drittel, gut lesbar, mit allen Umlauten richtig. Der Schriftstil passt zum Stil aus Schritt 2 und zum Thema (zum Beispiel Kachel-Schrift, Kreide, Neon, Holzbrandschrift, Vintage-Etikett, Comic, Blockbuchstaben, Handschrift mit Pinsel) und ist bei jedem Rezept ein anderer. Ein kleiner Untertitel ist erlaubt, sonst KEIN weiterer Text.
+- Format: Hochkant 3:4, fotorealistisch, filmisch, sehr detailreich und liebevoll dekoriert.
+- Hauptmotiv: das fertige Gericht, appetitlich, mit sichtbarer Textur, Dampf oder Glanz, im Vordergrund. Es muss auf den ersten Blick erkennbar sein, was es ist.
+- Hintergrund: eine echte, reiche Szene mit Tiefe und Ausblick (Gebäude, Landschaft, Wasser, Himmel, Lichter), dazu Requisiten und Geschirr, die zum Thema passen (zum Beispiel Laternen, Kacheln, Stoffe, Körbe, Gewürze, Dekoration).
+- Titel: Der Rezeptname steht GENAU so geschrieben, wie oben angegeben, im oberen Drittel, gut lesbar, mit allen Umlauten richtig, als gestalteter Schriftzug (zum Beispiel Schreibschrift auf einem Band, Kreide, Neon, Holzbrandschrift, Vintage-Etikett, Comic-Schrift, Kachel-Schrift). Der Schriftstil passt zum Thema und ist bei jedem Rezept ein anderer. Ein kleiner Untertitel ist erlaubt, sonst KEIN weiterer Text.
 - Titel und Gericht liegen mit Abstand zum Rand, damit nichts abgeschnitten wird, wenn das Bild zugeschnitten wird.
 - Keine Markenlogos, keine echten Firmennamen, keine Personen, keine Wasserzeichen.
 
 SCHRITT 4 – ABWECHSLUNG
-Wenn du in diesem Chat schon Cover für mich gemacht hast, unterscheide dich bei Farbwelt, Schriftstil und Requisiten deutlich von den vorherigen. Ähnliche Gerichte (zum Beispiel mehrere Kekse) bekommen verschiedene Themen.
+Wenn du in diesem Chat schon Cover für mich gemacht hast, wähle für dieselbe Region einen ANDEREN konkreten Ort und andere Requisiten als zuvor (zum Beispiel statt Skyline vom letzten Mal diesmal einen Markt, eine Teestube oder einen Hafen). Ähnliche Gerichte bekommen verschiedene Themen. Vermeide die neutrale Holztisch-Küche und flache Illustration, Collage oder Cartoon-Optik. Es soll immer wie ein echtes, hochwertiges Foto aussehen.
 
 AUSGABE
 Gib nur das Bild aus. Schreibe danach genau EINE Zeile in diesem Format:
 Thema: [gewähltes Thema] · Grund: [warum es zum Rezept passt, in einem kurzen Halbsatz] · Alternativen: [Thema 2] / [Thema 3]
-Wenn ich danach „anders" schreibe, erstelle das Cover neu mit einem der Alternativ-Themen und wähle dabei selbst eine ANDERE Perspektive, einen ANDEREN Hintergrund und einen ANDEREN Stil als zuvor.`}
+Wenn ich danach „anders" schreibe, erstelle das Cover neu mit einem der Alternativ-Themen und wähle dabei selbst einen ANDEREN Ort, anderes Licht und eine andere Farbwelt als zuvor.`}
 function impAutoTm(st){const re=/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:sek(?:unden?)?|min(?:uten?)?|std\.?|stunden?|h)(?![a-zäöüß])(?:\s*(?:und\s*)?\d+\s*min(?:uten?)?(?![a-zäöüß]))?/gi;(st.sents||[]).forEach(t=>{let m;re.lastIndex=0;while((m=re.exec(String(t).replace(/\{[^}]*\}/g,'')))){const d=impDur(m[0]);if(!d||!d.ok||!(d.s>0))continue;if(st.tm.some(x=>x.s===d.s))continue;if(st.tm.length>=4)return;st.tm.push({s:d.s,n:String(st.title||'').slice(0,30)})}})}
 function impParse(raw){
  const lines=impClean(raw).split('\n'),W=[],rec={t:'',srv:0,srvLabel:'',time:0,c:'',tags:[],utensils:[],nut:null,note:'',img:'',ingG:[],steps:[]};
