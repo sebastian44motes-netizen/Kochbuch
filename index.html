@@ -4996,13 +4996,17 @@ const IMP_COV={persp:['leicht von oben im 45-Grad-Winkel, das Gericht groß im V
 function impCovPick(){const out={};let last={};try{last=JSON.parse(localStorage.getItem('kochbuch_cover_last_v2')||'{}')||{}}catch(e){}
  Object.keys(IMP_COV).forEach(k=>{const a=IMP_COV[k];let i=Math.floor(Math.random()*a.length),tries=0;while(a.length>1&&i===last[k]&&tries++<8)i=Math.floor(Math.random()*a.length);out[k]=a[i];last[k]=i});
  try{localStorage.setItem('kochbuch_cover_last_v2',JSON.stringify(last))}catch(e){}return out}
-function impCoverPrompt(t,x){t=String(t||'').trim()||'[Rezeptname]';x=String(x||'').trim()||'(keine Angabe)';const pk=impCovPick();return `Du bist Art Director für mein digitales Kochbuch. Erstelle für das Rezept unten EIN Cover-Bild, direkt als Bild, ohne Rückfragen. Ich kenne das Thema nicht und will nicht überlegen. Du findest es selbst anhand des Rezepts.
+function impCoverPrompt(t,x){t=String(t||'').trim()||'[Rezeptname]';x=String(x||'').trim()||'(keine Angabe)';const pk=impCovPick();return `Du bist Art Director für mein digitales Kochbuch. Erstelle für das Rezept unten EIN Cover-Bild. Ich kenne das Thema nicht und will nicht überlegen. Du findest passende Themen selbst anhand des Rezepts, ich wähle dann nur noch eine Nummer.
+
+ABLAUF (genau so einhalten)
+TEIL A: Gib zuerst NUR 4 Themen-Ideen aus, nummeriert 1 bis 4, noch KEIN Bild. Pro Idee eine Zeile: Themenname · Ort der Szene · Grund in höchstens 10 Wörtern. Schließe mit der Frage „Welche Nummer?“ und warte auf meine Antwort.
+TEIL B: Sobald ich eine Nummer schreibe, erstelle das Bild nach den Regeln unten. Schreibe ich „anders“, gib 4 NEUE Ideen aus. Schreibe ich eine Zahl und einen Wunsch (zum Beispiel „2, aber nachts“), setze beides um.
 
 MEIN REZEPT
 Titel: ${t}
 Kategorie und Zutaten: ${x}
 
-SCHRITT 1 – THEMA SELBST FINDEN (nur intern überlegen)
+SCHRITT 1 – THEMEN FINDEN (für Teil A)
 a) Lies den Titel wie ein Detektiv. Welche Wörter verraten Herkunft, Region, Stadt, Fest, Jahreszeit, Stil oder Anlass? Beispiele:
 - Pide, Börek, Köfte → Türkei, Istanbul, Bosporus, Basar
 - Bifteki, Tzatziki → Griechenland, Mittelmeer-Taverne
@@ -5015,17 +5019,17 @@ a) Lies den Titel wie ein Detektiv. Welche Wörter verraten Herkunft, Region, St
 - Currywurst, Pommes → Imbiss, Streetfood
 - Eis, Lollis, Limonade → Sommer, Freibad, Kirmes
 - Kürbis, Apfel, Karamell → Herbst, Erntezeit, Hofladen
-b) Sammle für dich 4 mögliche Themen: Herkunft (Land, Region, Stadt) · Fest oder Jahreszeit · Ort oder Anlass (Grillabend, Picknick, Brunch, Camping, Berghütte, Omas Küche, Backstube, Kinderparty) · Zutat als Hauptfigur · Epoche oder Stil.
-c) Wähle das Thema mit der stärksten Verbindung zum Namen oder zur Herkunft. Bei Gleichstand nimm das, das du in diesem Chat noch nicht benutzt hast.
+b) Sammle 4 verschiedene Themen: Herkunft (Land, Region, Stadt) · Fest oder Jahreszeit · Ort oder Anlass (Grillabend, Picknick, Brunch, Camping, Berghütte, Omas Küche, Backstube, Kinderparty) · Zutat als Hauptfigur · Epoche oder Stil.
+c) Die 4 Ideen sollen deutlich verschieden sein (zum Beispiel Herkunft, Fest, Ort, Stil). Die stärkste Verbindung zum Rezeptnamen steht an Nummer 1. Themen, die du in diesem Chat schon benutzt hast, lässt du weg.
 
-SCHRITT 2 – SZENE (für dieses Cover gesetzt, damit meine Cover sich unterscheiden)
+SCHRITT 2 – SZENE (für Teil B, für dieses Cover gesetzt, damit meine Cover sich unterscheiden)
 - Kameraperspektive: ${pk.persp}
 - Ort der Szene (passend zum Thema, in der Region des Gerichts): ${pk.ort}
 - Licht und Tageszeit: ${pk.licht}
 - Farbwelt: ${pk.farbe}
-Setze das Thema aus Schritt 1 an diesem Ort mit diesem Licht und dieser Farbwelt um. Wenn die Vorgaben nicht ganz zum Thema passen, passe sie so wenig wie möglich an.
+Setze das gewählte Thema an diesem Ort mit diesem Licht und dieser Farbwelt um. Wenn die Vorgaben nicht ganz zum Thema passen, passe sie so wenig wie möglich an.
 
-SCHRITT 3 – BILD
+SCHRITT 3 – BILD (Teil B)
 - Format: Hochkant 3:4, fotorealistisch, filmisch, sehr detailreich und liebevoll dekoriert.
 - Hauptmotiv: das fertige Gericht, appetitlich, mit sichtbarer Textur, Dampf oder Glanz, im Vordergrund. Es muss auf den ersten Blick erkennbar sein, was es ist.
 - Hintergrund: eine echte, reiche Szene mit Tiefe und Ausblick (Gebäude, Landschaft, Wasser, Himmel, Lichter), dazu Requisiten und Geschirr, die zum Thema passen (zum Beispiel Laternen, Kacheln, Stoffe, Körbe, Gewürze, Dekoration).
@@ -5037,9 +5041,7 @@ SCHRITT 4 – ABWECHSLUNG
 Wenn du in diesem Chat schon Cover für mich gemacht hast, wähle für dieselbe Region einen ANDEREN konkreten Ort und andere Requisiten als zuvor (zum Beispiel statt Skyline vom letzten Mal diesmal einen Markt, eine Teestube oder einen Hafen). Ähnliche Gerichte bekommen verschiedene Themen. Vermeide die neutrale Holztisch-Küche und flache Illustration, Collage oder Cartoon-Optik. Es soll immer wie ein echtes, hochwertiges Foto aussehen.
 
 AUSGABE
-Gib nur das Bild aus. Schreibe danach genau EINE Zeile in diesem Format:
-Thema: [gewähltes Thema] · Grund: [warum es zum Rezept passt, in einem kurzen Halbsatz] · Alternativen: [Thema 2] / [Thema 3]
-Wenn ich danach „anders" schreibe, erstelle das Cover neu mit einem der Alternativ-Themen und wähle dabei selbst einen ANDEREN Ort, anderes Licht und eine andere Farbwelt als zuvor.`}
+Teil A: nur die 4 nummerierten Ideen und die Frage. Teil B: nur das Bild, danach eine Zeile „Thema: [gewähltes Thema]“.`}
 function impAutoTm(st){const re=/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:sek(?:unden?)?|min(?:uten?)?|std\.?|stunden?|h)(?![a-zäöüß])(?:\s*(?:und\s*)?\d+\s*min(?:uten?)?(?![a-zäöüß]))?/gi;(st.sents||[]).forEach(t=>{let m;re.lastIndex=0;while((m=re.exec(String(t).replace(/\{[^}]*\}/g,'')))){const d=impDur(m[0]);if(!d||!d.ok||!(d.s>0))continue;if(st.tm.some(x=>x.s===d.s))continue;if(st.tm.length>=4)return;st.tm.push({s:d.s,n:String(st.title||'').slice(0,30)})}})}
 function impParse(raw){
  const lines=impClean(raw).split('\n'),W=[],rec={t:'',srv:0,srvLabel:'',time:0,c:'',tags:[],utensils:[],nut:null,note:'',img:'',ingG:[],steps:[]};
