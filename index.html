@@ -5287,7 +5287,7 @@ function impReview(keepScroll){
  ${nutBox}
  <div class="imp-sec">Zutaten</div>${ingHtml}
  <div class="imp-sec">Zubereitung</div>${stHtml||'<div class="imp-empty">Keine Schritte</div>'}
- </div><div class="imp-foot"><div class="imp-sum">${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer</div><div class="imp-acts"><button type="button" class="btn" data-imp-tags>🏷 Tags <span class="imp-cnt">${r.tags.length}</span></button><button type="button" class="btn" data-imp-uts>🍴 Utensilien <span class="imp-cnt">${r.utensils.length}</span></button></div><div class="imp-acts"><button type="button" class="btn" data-imp-stp>🖼 Bilder für die Schritte</button>${old&&IMP.direct?'<button type="button" class="btn" data-imp-classic title="Alle Felder, Varianten, Emoji">⚙ Erweitert</button>':''}</div><div class="imp-acts"><button type="button" class="btn p" data-imp-save>Speichern</button></div></div></div>`;
+ </div><div class="imp-foot"><div class="imp-sum">${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer</div><div class="imp-acts"><button type="button" class="btn" data-imp-tags>🏷 Tags <span class="imp-cnt">${r.tags.length}</span></button><button type="button" class="btn" data-imp-uts>🍴 Utensilien <span class="imp-cnt">${r.utensils.length}</span></button></div><div class="imp-acts"><button type="button" class="btn" data-imp-stp>🖼 Bilder für die Schritte</button>${old&&IMP.direct?'<button type="button" class="btn" data-imp-classic title="Alle Felder, Varianten, Emoji">⚙ Erweitert</button>':''}</div><div class="imp-acts"><button type="button" class="btn" data-imp-ki>✨ Tags &amp; Utensilien per ChatGPT</button></div><div class="imp-acts"><button type="button" class="btn p" data-imp-save>Speichern</button></div></div></div>`;
  IMP.view='review';const b=o.querySelector('.imp-body');if(b&&keepScroll)b.scrollTop=top;
 }
 /* ---------- Utensilien-Fenster ---------- */
@@ -5349,14 +5349,7 @@ function impCollSplit(file){
  im.onerror=()=>{URL.revokeObjectURL(u);alert('Das Bild konnte nicht gelesen werden.')};im.src=u;
 }
 function impSubClose(){const o=document.getElementById('imp-sub');if(o)o.remove();if(IMP.view==='review')impReview(true)}
-function impTagsOpen(){
- const f=document.getElementById('f_tags'),b=document.querySelector('[data-open-recipe-tag-db="__form__"]');
- if(!f||!b){alert('Die Tag-Auswahl ist hier gerade nicht erreichbar. Bitte den Tags-Knopf im Formular benutzen.');return}
- try{tpWrite(IMP.rec.tags)}catch(e){f.value=IMP.rec.tags.join(', ')}
- b.click();clearInterval(IMP.tagWatch);
- IMP.tagWatch=setInterval(()=>{const m=document.querySelector('.recipe-tag-db-modal');const read=()=>{try{IMP.rec.tags=tpRead()}catch(e){}const c=document.querySelector('.imp-cnt.t');};read();
-  if(!m||!m.classList.contains('open')){clearInterval(IMP.tagWatch);read();if(IMP.view==='review'&&document.getElementById('imp-ov'))impReview(true)}},350);
-}
+function impTagsOpen(){impTagSheet()}
 function impImgFile(file,target){
  if(!file||!/^image\//.test(file.type||'')){alert('Das ist kein Bild.');return}
  readCompressedImage(file,target==='cover'?1400:1000,target==='cover'?.76:.68).then(d=>{if(target==='cover')IMP.rec.img=d;else{const s=IMP.rec.steps[Number(target.slice(1))];if(s)s.img=d}impReview(true)}).catch(()=>alert('Das Bild konnte nicht verarbeitet werden.'));
@@ -5377,6 +5370,74 @@ function impEditOpen(rid){const r=find(rid);if(!r)return false;
  IMP.rec=rec;IMP.warns=[];IMP.tmEdit='';IMP.ingEdit='';IMP.ingAdd='';impReview();return true}
 window.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-go^="edit:"]');if(!b)return;const rid=String(b.dataset.go).slice(5);if(!rid||rid==='new'||!find(rid))return;e.stopImmediatePropagation();e.preventDefault();impEditOpen(rid)},true);
 window.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-imp-classic]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();const rid=IMP.rid;impClose();go('edit:'+rid)},true);
+
+/* ---------- Tags-Fenster (ohne Formular) + ChatGPT-Auswahl für Tags und Utensilien ---------- */
+const impLc=x=>String(x||'').toLocaleLowerCase('de-DE');
+function impTagSheet(){
+ const r=IMP.rec,lib=impTags(),have=new Set(r.tags.map(impLc));
+ let o=document.getElementById('imp-sub');if(!o){o=document.createElement('div');o.id='imp-sub';o.className='imp-ov imp-sub';document.body.appendChild(o)}
+ o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Tags"><div class="imp-h"><b>Tags</b><button type="button" data-imp-subx aria-label="Fertig">✕</button></div><div class="imp-body">
+ <div class="imp-chips">${r.tags.map((t,k)=>`<span class="imp-chip ${lib.some(x=>impLc(x)===impLc(t))?'':'new'}">${esc(t)}<button type="button" data-imp-tgrm="${k}" aria-label="Entfernen">×</button></span>`).join('')||'<span class="imp-empty">Noch keine gewählt</span>'}</div>
+ <div class="imp-sec">Liste einfügen (mit Komma getrennt)</div><textarea id="imp_tg_ta" rows="3" placeholder="z. B. Türkisch, Schnell, Vegetarisch" spellcheck="false"></textarea><button type="button" class="btn p" data-imp-tgpaste>Tags übernehmen</button><div id="imp_tg_res" class="imp-note"></div>
+ <div class="imp-sec">Aus deiner Liste</div><input class="imp-in" id="imp_tg_q" type="search" placeholder="Suchen …" autocomplete="off"><div class="imp-chips" id="imp_tg_lib">${lib.map(u=>`<button type="button" class="imp-chip imp-pick ${have.has(impLc(u))?'on':''}" data-imp-tgpick="${esc(u)}">${esc(u)}</button>`).join('')}</div>
+ </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
+}
+function impKiPrompt(r){
+ const tags=impTags(),ut=impLib();
+ const ing=r.ingG.map(g=>(g.t?'['+g.t+'] ':'')+g.items.map(it=>((it.a||'')+' '+it.n).trim()).join('; ')).join('\n');
+ const st=r.steps.map((x,i)=>(i+1)+'. '+x.title+': '+x.sents.map(q=>impSentSave(q)).filter(Boolean).join(' ')).join('\n');
+ return `Ich schicke dir ein Rezept. Wähle dazu passende Tags und Utensilien, ausschließlich aus MEINEN Listen unten.
+
+REZEPT
+Titel: ${r.t||''}
+Kapitel: ${r.c||'(keins)'}
+Zutaten:
+${ing||'(keine)'}
+Zubereitung:
+${st||'(keine)'}
+
+MEINE TAGS (Schreibweise genau so übernehmen):
+${tags.join(', ')||'(noch keine)'}
+
+MEINE UTENSILIEN (Schreibweise genau so übernehmen):
+${ut.join(', ')||'(noch keine)'}
+
+REGELN
+- Tags: 4 bis 8 passende aus meiner Liste, zum Beispiel Land oder Region, Art des Gerichts, Anlass, Ernährung, Hauptzutat und Eigenschaften wie schnell oder Meal Prep. Nur wenn in meiner Liste wirklich nichts passt, darfst du höchstens 2 neue kurze Tags vorschlagen (ein bis zwei Wörter).
+- Utensilien: alle, die man für diese Zubereitung wirklich braucht, aus meiner Liste. Ein neues Utensil nur, wenn es wirklich fehlt (allgemeiner Name, Einzahl).
+- Nichts erklären, nichts begründen.
+
+ANTWORT
+Gib NUR einen Codeblock mit genau zwei Zeilen aus:
+Tags: Tag1, Tag2, Tag3
+Utensilien: Utensil1, Utensil2, Utensil3`}
+function impKiSheet(msg){
+ const r=IMP.rec;
+ let o=document.getElementById('imp-sub');if(!o){o=document.createElement('div');o.id='imp-sub';o.className='imp-ov imp-sub';document.body.appendChild(o)}
+ o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Tags und Utensilien per ChatGPT"><div class="imp-h"><b>Tags &amp; Utensilien per ChatGPT</b><button type="button" data-imp-subx aria-label="Fertig">✕</button></div><div class="imp-body">
+ <div class="imp-sec">1. Prompt kopieren</div><div class="imp-note">Der Prompt enthält dein Rezept und deine eigenen Tag- und Utensilien-Listen. ChatGPT sucht daraus passende heraus.</div><button type="button" class="btn p" data-imp-kicopy>📋 Prompt kopieren</button>
+ <div class="imp-sec">2. Antwort von ChatGPT einfügen</div><textarea id="imp_ki_ta" rows="4" placeholder="Tags: …&#10;Utensilien: …" spellcheck="false"></textarea><button type="button" class="btn p" data-imp-kiapply>Übernehmen</button><div id="imp_ki_res" class="imp-note">${esc(msg||'')}</div>
+ <div class="imp-sec">Jetzt im Rezept</div><div class="imp-note"><b>Tags (${r.tags.length}):</b> ${esc(r.tags.join(', ')||'keine')}<br><b>Utensilien (${r.utensils.length}):</b> ${esc(r.utensils.join(', ')||'keine')}</div>
+ </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
+}
+function impKiApply(txt){
+ const clean=x=>String(x||'').replace(/[`*_]/g,'').trim();let tg=[],ut=[],found=0;
+ String(txt||'').split(/\r?\n/).forEach(l=>{l=clean(l).replace(/^[-•]\s*/,'');let m=/^(?:tags?|schlagw[oö]rter)\s*[:：]\s*(.*)$/i.exec(l);if(m){found++;tg=tg.concat(impSplitList(m[1]));return}
+  m=/^(?:utensilien|utensil|ger[aä]te)\s*[:：]\s*(.*)$/i.exec(l);if(m){found++;ut=ut.concat(impSplitList(m[1]))}});
+ if(!found)return {ok:false,msg:'Ich finde keine Zeile „Tags:“ oder „Utensilien:“. Kopiere die Antwort aus dem Codeblock von ChatGPT.'};
+ const r=IMP.rec,tl=new Map(impTags().map(x=>[impLc(x),x])),ul=new Map(impLib().map(x=>[impLc(x),x]));let at=0,au=0,nt=0,nu=0;
+ tg.forEach(x=>{const c=tl.get(impLc(x))||x;if(!r.tags.some(y=>impLc(y)===impLc(c))){r.tags.push(c);at++;if(!tl.has(impLc(x)))nt++}});
+ ut.forEach(x=>{const c=ul.get(impLc(x))||x;if(!r.utensils.some(y=>impLc(y)===impLc(c))){r.utensils.push(c);au++;if(!ul.has(impLc(x)))nu++}});
+ return {ok:true,msg:`${at} Tags und ${au} Utensilien übernommen${nt||nu?` (neu: ${nt} Tags, ${nu} Utensilien)`:''}. Du kannst sie unter „Tags“ und „Utensilien“ noch ändern.`}}
+window.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-imp-ki],[data-imp-kicopy],[data-imp-kiapply],[data-imp-tgrm],[data-imp-tgpick],[data-imp-tgpaste]');if(!t||!IMP.rec)return;e.stopImmediatePropagation();e.preventDefault();const d=t.dataset,r=IMP.rec;
+ if('impKi' in d){impKiSheet();return}
+ if('impKicopy' in d){impCopy(impKiPrompt(r),t);return}
+ if('impKiapply' in d){const ta=document.getElementById('imp_ki_ta'),res=impKiApply(ta&&ta.value);if(!res.ok){const rs=document.getElementById('imp_ki_res');if(rs)rs.textContent=res.msg;return}impKiSheet(res.msg);return}
+ if('impTgrm' in d){r.tags.splice(Number(d.impTgrm),1);impTagSheet();return}
+ if('impTgpick' in d){const u=d.impTgpick,k=r.tags.findIndex(x=>impLc(x)===impLc(u));if(k>=0)r.tags.splice(k,1);else r.tags.push(u);const q=(document.getElementById('imp_tg_q')||{}).value||'';impTagSheet();const qi=document.getElementById('imp_tg_q');if(qi&&q){qi.value=q;qi.dispatchEvent(new Event('input'))}return}
+ if('impTgpaste' in d){const ta=document.getElementById('imp_tg_ta'),tl=new Map(impTags().map(x=>[impLc(x),x]));let ad=0,nw=0;impSplitList(ta.value).forEach(x=>{const c=tl.get(impLc(x))||x;if(!r.tags.some(y=>impLc(y)===impLc(c))){r.tags.push(c);ad++;if(!tl.has(impLc(x)))nw++}});impTagSheet();const rs=document.getElementById('imp_tg_res');if(rs)rs.textContent=ad+' Tags übernommen'+(nw?' ('+nw+' neu)':'')+'.'}
+},true);
+document.addEventListener('input',e=>{const t=e.target;if(!t||t.id!=='imp_tg_q')return;const q=impLc(t.value.trim());document.querySelectorAll('#imp_tg_lib .imp-pick').forEach(b=>{b.style.display=!q||impLc(b.textContent).includes(q)?'':'none'})});
 function impSave(){
  const r=IMP.rec;if(!r)return;
  const t=String(r.t||'').trim();if(!t){alert('Bitte einen Titel eintragen.');return}
