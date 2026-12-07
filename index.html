@@ -5002,6 +5002,8 @@ region:['Toskana','Sizilien','Amalfiküste','Provence','Bretagne','Paris','Andal
 fest:['Weihnachten','Advent und Weihnachtsmarkt','Silvester','Ostern','Halloween','Karneval','Oktoberfest','Muttertag','Valentinstag','Geburtstag','Hochzeit','Erntedank','Sommerfest','Grillsaison','Nikolaus','Sankt Martin','Pfingsten','Neujahr','Diwali','Chinesisches Neujahr','Thanksgiving','Fastenbrechen und Festmahl','Sonntagsbrunch','Picknick','Camping','Skihütte','Lagerfeuer','Filmabend','Spieleabend','Kindergeburtstag','Date Night','Gartenparty','Wandertag','Frühstück im Bett','Backen mit Oma'],
 held:['Obstgarten','Kräutergarten','Gewürzmarkt','Kornfeld','Milchhof','Fischerboot','Gemüsebeet','Pilzwald','Zitronenhain','Beerenfeld','Schokoladen-Manufaktur','Imkerei und Honig','Käserei','Weinberg','50er-Diner','70er Retro','Mittelalter-Taverne','Märchenwald','Wilder Westen','Jugendstil-Café','Barock-Festtafel','Piratenschiff','Zirkus','Vintage-Bäckerei']
 };
+IMP_COV.region=IMP_COV.region.concat(['Rom','Venedig','Neapel','Lissabon','Barcelona','Marrakesch','Kairo','Tokio','Kyoto','Seoul','Bangkok','Hanoi','New Orleans','San Francisco','Havanna','Buenos Aires','Rio de Janeiro','Wien','Prag','Budapest','Hamburg','Berlin','München','Köln','London','Amsterdam','Kopenhagen','Stockholm','Edinburgh','Dublin','Santorini','Mallorca','Kreta','Zypern','Bali','Hawaii','Patagonien','Lappland','Alpen','Dolomiten','Normandie','Elsass','Tirol','Ostsee','Nordsee','Bodensee','Mosel und Rhein','Spreewald','Sylt','Kanarische Inseln']);
+IMP_COV.held=IMP_COV.held.concat(['Bäckerei am Morgen','Konditorei mit Vitrine','Brauerei','Mühle am Bach','Fischmarkt','Winzerhof','Teeplantage','Kaffeerösterei','Chocolaterie','Gewürzmühle','Töpferwerkstatt','Hofkäserei','Omas Sonntagsküche','Schulpause','Kindergeburtstag in den 90ern','Zeltlager','Weihnachten bei den Großeltern','Eisdiele der 60er','Campingurlaub in den 80ern','Kuchenbasar beim Schulfest','Bauernhof-Wochenende','Omas Speisekammer','Frühlingswiese','Sommergewitter','Herbstlaub','Winterwald im Schnee','Mohnfeld','Lavendelfeld','Regenwald','Sternenhimmel','Zauberküche','Dschungel-Expedition','Ritterburg','Orient-Express','Südsee-Insel','Zeppelin-Reise','Skandinavisch minimalistisch','Boho','Industrial-Loft','Cottagecore','Hotel-Frühstück mit Silberhaube','Mid-Century','Hygge','Landhaus-Stil','Dark Moody Restaurant','Festival-Food','Michelin-Menü','Gartenhaus-Café']);
 function impBag(key,arr){let bag=null;const lk='kochbuch_cov_bag_v3_'+key;try{bag=JSON.parse(localStorage.getItem(lk)||'null')}catch(e){}
  if(!Array.isArray(bag)||!bag.length||bag.some(i=>!(i>=0&&i<arr.length))){bag=arr.map((_,i)=>i);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
  const i=bag.pop();try{localStorage.setItem(lk,JSON.stringify(bag))}catch(e){}return arr[i]}
@@ -5031,9 +5033,9 @@ a) Lies den Titel wie ein Detektiv. Welche Wörter verraten Herkunft, Region, St
 - Kürbis, Apfel, Karamell → Herbst, Erntezeit, Hofladen
 b) Sammle 4 verschiedene Themen: Herkunft (Land, Region, Stadt) · Fest oder Jahreszeit · Ort oder Anlass (Grillabend, Picknick, Brunch, Camping, Berghütte, Omas Küche, Backstube, Kinderparty) · Zutat als Hauptfigur · Epoche oder Stil.
 c) Themenfelder für die Ideen 2 bis 4 (für dieses Rezept gesetzt, damit meine Cover nicht immer in dieselbe Richtung gehen):
-- Feld A (Region): ${pk.region}
+- Feld A (Region oder Stadt): ${pk.region}
 - Feld B (Fest oder Anlass): ${pk.fest}
-- Feld C (Zutat, Ort oder Epoche): ${pk.held}
+- Feld C (Zutat, Handwerk, Kindheit, Natur, Abenteuer oder Stil): ${pk.held}
 Themen, die du in diesem Chat schon benutzt hast, lässt du weg.
 
 SCHRITT 2 – SZENE (für Teil B, für dieses Cover gesetzt, damit meine Cover sich unterscheiden)
