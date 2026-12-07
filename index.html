@@ -5202,6 +5202,7 @@ Regeln:
   · Nur bei Gerichten, die man pro Person isst (Nudeln, Aufläufe, Pfannengerichte): eine reine Zahl, z. B. „Portionen: 4“.
   Bei Getränken und Saucen niemals „1“ oder „4“ als Zahl ohne Einheit.
 - Kapitel: genau eines aus dieser Liste: ${ch}.
+- Jede Zutat aus der Zutatenliste muss in mindestens einem Schritt vorkommen, mit Menge im Satz und in der „Zutaten:“-Zeile dieses Schritts. Fehlt ein Schritt dafür (zum Beispiel „mit verquirltem Ei bestreichen“), ergänze ihn im passenden Schritt. Brauchst du die Zutat wirklich nicht, lösche sie aus der Liste.
 - Titel: Der Titel soll sagen, was am Ende auf dem Teller liegt. Ist er nur eine Zutat, ein Fremdwort oder zu allgemein (zum Beispiel „Puff Pastry“ für Apfel-Schnecken aus Blätterteig), ersetze ihn durch einen passenden, kurzen deutschen Titel („Apfel-Honig-Blätterteigschnecken“). Ist der Titel schon treffend, bleibt er unverändert. Ändere ihn nie aus Geschmack.
 - Schritte aufteilen: Ein Schritt ist EIN zusammenhängendes Thema (zum Beispiel Vorbereiten, Belegen und Aufrollen, Schneiden, Backen). Vorgänge, die zusammengehören („aufrollen“ und „in Scheiben schneiden“), stehen im selben Schritt. Mehrere Themen in einem Schritt trennst du, zum Beispiel gehört „Backofen vorheizen“ zum Anfang oder zum Backschritt und nicht mitten in die Vorbereitung. Jeder Schritt hat eine Überschrift. Insgesamt 3 bis 8 Schritte. Das gilt nur, solange ich es unten nicht anders wünsche.
 - Keine Zeilen für Tags, Utensilien oder Nährwerte.
@@ -5260,6 +5261,13 @@ function impUsage(r){
  r.ingG.forEach(g=>g.items.forEach(it=>{const us=use[it.id];if(!us||us.length<2)return;const tot=impNum(it.a);if(!tot)return;let sum=0,ok=true;
   us.forEach(u=>{const q=impNum(u.amt||it.a);if(!q||q.u!==tot.u)ok=false;else sum+=q.v});
   if(ok&&Math.abs(sum-tot.v)>0.001)out.push(`${it.n}: Die Schritte ergeben ${fmtS(sum)}${tot.u?' '+tot.u:''}, in der Zutatenliste stehen ${fmtS(tot.v)}${tot.u?' '+tot.u:''}.`)}));
+ /* Zutaten, die in keinem Schritt vorkommen */
+ const wd=r.steps.map(st=>(st.sents.map(x=>impSentSave(x)).join(' ')+' '+(st.title||'')).match(/[A-Za-zÄÖÜäöüß]+/g)||[]).map(a=>a.map(impStem));
+ r.ingG.forEach(g=>g.items.forEach(it=>{if(use[it.id])return;
+  const toks=(String(it.n||'').replace(/\(.*?\)/g,' ').split(/[,;]/)[0].match(/[A-Za-zÄÖÜäöüß]+/g)||[]).map(impStem).filter(x=>x.length>=2&&!/^(und|oder|frisch|frische|nach|etwas|gross|klein|kleine|mittel|ca)$/.test(x));
+  const hit=t=>t.length<4?null:null;let at=-1;
+  if(toks.length)wd.forEach((ws,i)=>{if(at>=0)return;if(toks.every(t=>{if(t.length<4)return ws.includes(t);const sl=t.length>=6?t.slice(0,t.length-2):t.slice(0,Math.max(4,t.length-1));return ws.some(w=>w.startsWith(sl)||(sl.length>=6&&w.includes(sl)))}))at=i});
+  out.push(at>=0?`„${it.n}“ steht in der Zutatenliste und im Text von Schritt ${at+1}, aber nicht als Zutat an diesem Schritt. Tippe dort auf „＋ Zutat“ oder „🔍 erkennen“.`:`„${it.n}“ steht in der Zutatenliste, kommt aber in keinem Schritt vor. Ergänze den passenden Schritt oder lösche die Zutat, wenn sie nicht gebraucht wird.`)}));
  return out;
 }
 function impReview(keepScroll){
@@ -5535,7 +5543,7 @@ function impStem(w){return String(w||'').toLocaleLowerCase('de-DE').replace(/ä/
 function impStepAuto(r,n){
  const st=r.steps[n],txt=st.sents.map(x=>impSentSave(x)).join(' ')+' '+(st.title||''),words=(txt.match(/[A-Za-zÄÖÜäöüß]+/g)||[]).map(impStem).filter(Boolean);let add=0;
  r.ingG.forEach(g=>g.items.forEach(it=>{if(st.ings.some(u=>u.iid===it.id))return;
-  const toks=(String(it.n||'').replace(/\(.*?\)/g,' ').split(/[,;]/)[0].match(/[A-Za-zÄÖÜäöüß]+/g)||[]).map(impStem).filter(x=>x.length>=3&&!/^(und|oder|frisch|frische|nach|etwas|gross|groesse|klein|kleine|mittel|ca)$/.test(x));
+  const toks=(String(it.n||'').replace(/\(.*?\)/g,' ').split(/[,;]/)[0].match(/[A-Za-zÄÖÜäöüß]+/g)||[]).map(impStem).filter(x=>x.length>=2&&!/^(und|oder|frisch|frische|nach|etwas|gross|groesse|klein|kleine|mittel|ca|el|tl|g|ml)$/.test(x));
   if(!toks.length)return;
   const hit=t=>{if(t.length<4)return words.includes(t);const sl=t.length>=6?t.slice(0,t.length-2):t.slice(0,Math.max(4,t.length-1));return words.some(w=>w.startsWith(sl)||(sl.length>=6&&w.includes(sl)))};
   if(!toks.every(hit))return;
