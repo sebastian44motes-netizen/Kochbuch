@@ -5325,30 +5325,43 @@ FELDER:
 ${felder}${fill}${ut}
 
 Wenn ein Feld nicht zum Schritt passt, ändere beim nächsten Mal nur dieses Feld und lass die anderen unverändert.`}
+function impCollCut(){
+ const cl=IMP.cl,r=IMP.rec,n=r.steps.length;if(!cl||!cl.img)return;const im=cl.img,C=cl.C,R=cl.R;
+ const cw=im.naturalWidth/C,ch=im.naturalHeight/R,ins=Math.round(Math.min(cw,ch)*.012);cl.pieces=[];cl.empty=[];
+ for(let i=0;i<C*R;i++){const cx=i%C,cy=Math.floor(i/C),sx=cx*cw+ins,sy=cy*ch+ins,sw=cw-2*ins,sh=ch-2*ins,sc=Math.min(1,1000/Math.max(sw,sh)),cv=document.createElement('canvas');cv.width=Math.round(sw*sc);cv.height=Math.round(sh*sc);const cx2=cv.getContext('2d');cx2.drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);cl.pieces.push(cv.toDataURL('image/jpeg',.68));
+  const sm=document.createElement('canvas');sm.width=sm.height=16;const sx2=sm.getContext('2d');sx2.drawImage(cv,0,0,16,16);const d=sx2.getImageData(0,0,16,16).data;let m=0,q=0,k=0;for(let j=0;j<d.length;j+=4){const v=(d[j]+d[j+1]+d[j+2])/3;m+=v;q+=v*v;k++}m/=k;cl.empty.push(Math.sqrt(Math.max(0,q/k-m*m))<7)}
+ const free=cl.pieces.map((_,i)=>i).filter(i=>!cl.empty[i]);cl.pmap=[];for(let i=0;i<n;i++)cl.pmap.push(free.length?free.shift():-1);cl.pick=-1}
 function impStepSheet(msg){
- const r=IMP.rec,n=r.steps.length,[C,R]=impGrid(n);
+ const r=IMP.rec,n=r.steps.length,[C0,R0]=impGrid(n),cl=IMP.cl,C=cl?cl.C:C0,R=cl?cl.R:R0;
  let o=document.getElementById('imp-sub');if(!o){o=document.createElement('div');o.id='imp-sub';o.className='imp-ov imp-sub';document.body.appendChild(o)}
- const cv=(document.getElementById('imp_cg')||{}).value||C,rv=(document.getElementById('imp_rg')||{}).value||R;
+ const np=cl&&cl.pieces?cl.pieces.length:0;let info=msg||'';
+ if(cl&&np){const used=new Set(cl.pmap.filter(x=>x>=0)),unused=cl.pieces.map((_,i)=>i).filter(i=>!used.has(i));info=`Die Collage hat ${np} Felder, das Rezept hat ${n} Schritt${n===1?'':'e'}.`+(unused.length?` Übrig: Bild ${unused.map(i=>i+1).join(', ')}${cl.empty.some((e,i)=>e&&unused.includes(i))?' (leere Felder erkannt)':''}. Sie kommen in keinen Schritt.`:'')+(np<n?` ⚠ ${n-np} Schritt${n-np===1?' hat':'e haben'} kein Feld.`:'')+(msg?' '+msg:'')}
+ const rows=r.steps.map((s,i)=>{const pi=cl&&cl.pmap?cl.pmap[i]:-1,src=pi>=0?cl.pieces[pi]:(cl?'':(s.img||'')),txt=(s.sents||[]).map(x=>impSentSave(x)).filter(Boolean).join(' ');
+  const th=src?`<img src="${src}" alt="">${pi>=0?`<b class="stp-bn">Bild ${pi+1}</b>`:''}`:(cl&&s.img?'<span>bleibt<br>wie bisher</span>':'<span>kein<br>Bild</span>');
+  const pick=cl&&cl.pick===i?`<div class="stp-pick">${cl.pieces.map((p,k)=>{const who=cl.pmap.indexOf(k);return `<button type="button" class="stp-pc ${pi===k?'on':''} ${cl.empty[k]?'emp':''}" data-imp-pcs="${i}:${k}"><img src="${p}" alt=""><b>${k+1}</b>${who>=0&&who!==i?`<i>S${who+1}</i>`:''}</button>`}).join('')}<button type="button" class="stp-pc none" data-imp-pcs="${i}:-1">ohne<br>Bild</button></div>`:'';
+  return `<div class="stp-row"><button type="button" class="stp-th" ${cl?`data-imp-stpick="${i}"`:'disabled'} aria-label="Bild für Schritt ${i+1} wählen">${th}</button><div class="stp-tx"><b>${i+1}. ${esc(s.title||'Schritt '+(i+1))}</b><p>${esc(txt)}</p>${cl?'<small>Bild antippen zum Tauschen</small>':''}</div></div>${pick}`}).join('');
  o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Schritt-Bilder"><div class="imp-h"><b>Schritt-Bilder</b><button type="button" data-imp-subx aria-label="Schließen">✕</button></div><div class="imp-body">
- <div class="imp-sec">1. Prompt für ChatGPT</div><div class="imp-note">Passt sich an die ${n} Schritte dieses Rezepts an. ChatGPT erstellt daraus eine Collage mit ${C} × ${R} Feldern.</div><button type="button" class="btn p" data-imp-stpcopy>✨ Prompt für ${n} Schritte kopieren</button>
- <div class="imp-sec">2. Collage aufteilen</div><div class="imp-note">Die Collage aus ChatGPT wird in einzelne Bilder geschnitten und in der Reihenfolge den Schritten zugeordnet.</div>
- <div class="imp-grid"><label class="imp-f">Spalten<input class="imp-in" id="imp_cg" inputmode="numeric" value="${esc(cv)}"></label><label class="imp-f">Reihen<input class="imp-in" id="imp_rg" inputmode="numeric" value="${esc(rv)}"></label></div>
+ <div class="imp-sec">1. Prompt für ChatGPT</div><div class="imp-note">Passt sich an die ${n} Schritte dieses Rezepts an. ChatGPT erstellt daraus eine Collage mit ${C0} × ${R0} Feldern${C0*R0>n?` (${C0*R0-n} Feld${C0*R0-n===1?'':'er'} bleiben übrig)`:''}.</div><button type="button" class="btn p" data-imp-stpcopy>✨ Prompt für ${n} Schritte kopieren</button>
+ <div class="imp-sec">2. Collage laden</div>
+ <div class="imp-grid"><label class="imp-f">Spalten<input class="imp-in" id="imp_cg" inputmode="numeric" value="${C}"></label><label class="imp-f">Reihen<input class="imp-in" id="imp_rg" inputmode="numeric" value="${R}"></label></div>
  <div class="imp-acts"><label class="imp-fl">📷 Collage wählen<input type="file" accept="image/*" data-imp-collfile></label><button type="button" class="imp-add" data-imp-collclip>📋 Einfügen</button></div>
- <div id="imp_coll_res" class="imp-note">${esc(msg||'')}</div>
- </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
+ <div id="imp_coll_res" class="imp-note">${esc(info)}</div>
+ <div class="imp-sec">${cl?'3. Zuordnung prüfen':'Schritte'}</div>${rows}
+ </div><div class="imp-foot"><div class="imp-acts">${cl&&np?'<button type="button" class="btn p" data-imp-stpapply>✓ Bilder übernehmen</button>':'<button type="button" class="btn p" data-imp-subx>Fertig</button>'}</div></div></div>`;
 }
 function impCollSplit(file){
  if(!file||!/^image\//.test(file.type||'')){alert('Das ist kein Bild.');return}
- const r=IMP.rec,n=r.steps.length,C=Math.max(1,Math.min(6,parseInt((document.getElementById('imp_cg')||{}).value)||1)),R=Math.max(1,Math.min(6,parseInt((document.getElementById('imp_rg')||{}).value)||1));
- if(C*R<n){alert('Das Raster ('+C+' × '+R+') hat weniger Felder als das Rezept Schritte ('+n+').');return}
- if(r.steps.some(s=>s.img)&&!confirm('Vorhandene Schritt-Bilder werden ersetzt. Weiter?'))return;
- const u=URL.createObjectURL(file),im=new Image();
- im.onload=()=>{try{const cw=im.naturalWidth/C,ch=im.naturalHeight/R,ins=Math.round(Math.min(cw,ch)*.012);let k=0;
-  for(let i=0;i<n;i++){const cx=i%C,cy=Math.floor(i/C),sx=cx*cw+ins,sy=cy*ch+ins,sw=cw-2*ins,sh=ch-2*ins,sc=Math.min(1,1000/Math.max(sw,sh)),cv=document.createElement('canvas');cv.width=Math.round(sw*sc);cv.height=Math.round(sh*sc);cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);r.steps[i].img=cv.toDataURL('image/jpeg',.68);k++}
-  URL.revokeObjectURL(u);impSubClose();setTimeout(()=>alert(k+' Bilder wurden den Schritten zugeordnet. Bitte kurz prüfen.'),50)}catch(x){alert('Das Bild konnte nicht aufgeteilt werden.')}};
+ const u=URL.createObjectURL(file),im=new Image(),r=IMP.rec,[C0,R0]=impGrid(r.steps.length);
+ im.onload=()=>{try{if(IMP.cl&&IMP.cl.url)URL.revokeObjectURL(IMP.cl.url);const C=Math.max(1,Math.min(6,parseInt((document.getElementById('imp_cg')||{}).value)||C0)),R=Math.max(1,Math.min(6,parseInt((document.getElementById('imp_rg')||{}).value)||R0));IMP.cl={img:im,url:u,C,R,pieces:[],empty:[],pmap:[],pick:-1};impCollCut();impStepSheet()}catch(x){alert('Das Bild konnte nicht aufgeteilt werden.')}};
  im.onerror=()=>{URL.revokeObjectURL(u);alert('Das Bild konnte nicht gelesen werden.')};im.src=u;
 }
-function impSubClose(){const o=document.getElementById('imp-sub');if(o)o.remove();if(IMP.view==='review')impReview(true)}
+window.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-imp-stpick],[data-imp-pcs],[data-imp-stpapply]');if(!t||!IMP.rec||!IMP.cl)return;e.stopImmediatePropagation();e.preventDefault();const cl=IMP.cl,r=IMP.rec;
+ if(t.dataset.impStpick!==undefined){const i=Number(t.dataset.impStpick);cl.pick=cl.pick===i?-1:i;impStepSheet();return}
+ if(t.dataset.impPcs!==undefined){const [i,k]=t.dataset.impPcs.split(':').map(Number),j=k>=0?cl.pmap.indexOf(k):-1;if(j>=0&&j!==i)cl.pmap[j]=cl.pmap[i];cl.pmap[i]=k;cl.pick=-1;impStepSheet();return}
+ if('impStpapply' in t.dataset){let k=0;r.steps.forEach((s,i)=>{const p=cl.pmap[i];if(p>=0){s.img=cl.pieces[p];k++}});impSubClose();return}
+},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t||(t.id!=='imp_cg'&&t.id!=='imp_rg')||!IMP.cl||!IMP.cl.img)return;IMP.cl.C=Math.max(1,Math.min(6,parseInt(document.getElementById('imp_cg').value)||1));IMP.cl.R=Math.max(1,Math.min(6,parseInt(document.getElementById('imp_rg').value)||1));impCollCut();impStepSheet()});
+function impSubClose(){const o=document.getElementById('imp-sub');if(o)o.remove();if(IMP.cl&&IMP.cl.url)try{URL.revokeObjectURL(IMP.cl.url)}catch(e){}IMP.cl=null;IMP.tgKey='';if(IMP.view==='review')impReview(true)}
 function impTagsOpen(){impTagSheet()}
 function impImgFile(file,target){
  if(!file||!/^image\//.test(file.type||'')){alert('Das ist kein Bild.');return}
@@ -5373,13 +5386,24 @@ window.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('
 
 /* ---------- Tags-Fenster (ohne Formular) + ChatGPT-Auswahl für Tags und Utensilien ---------- */
 const impLc=x=>String(x||'').toLocaleLowerCase('de-DE');
+const IMP_TGK=[['country','🌐','Länder'],['region','📍','Regionen'],['device','⚙️','Geräte'],['diet','🥗','Ernährung'],['dish','🍽️','Gericht'],['ingredient','🥩','Zutat'],['trait','✨','Eigenschaft'],['occasion','🎁','Anlass']];
+function impTgGroups(){const lib=impTags(),seen=new Set(),out=[];IMP_TGK.forEach(([k,ic,lb])=>{let o=[];try{o=filterOptions(k)}catch(e){}o.forEach(t=>seen.add(impLc(t)));out.push({k,ic,lb,tags:o})});out.push({k:'_x',ic:'🏷',lb:'Weitere',tags:lib.filter(t=>!seen.has(impLc(t)))});return out}
+function impTgChip(k,t,have){let em='🏷';try{if(k!=='_x')em=tagEmoji(k,t)||'🏷'}catch(e){}return `<button type="button" class="imp-chip imp-pick ${have.has(impLc(t))?'on':''}" data-imp-tgpick="${esc(t)}"><span class="imp-tge">${esc(em)}</span> ${esc(t)}</button>`}
 function impTagSheet(){
- const r=IMP.rec,lib=impTags(),have=new Set(r.tags.map(impLc));
+ const r=IMP.rec,lib=impTags(),have=new Set(r.tags.map(impLc)),gr=impTgGroups().filter(g=>g.tags.length),open=IMP.tgKey||'';
  let o=document.getElementById('imp-sub');if(!o){o=document.createElement('div');o.id='imp-sub';o.className='imp-ov imp-sub';document.body.appendChild(o)}
+ const tiles=gr.map(g=>{const n=g.tags.filter(t=>have.has(impLc(t))).length;return `<button type="button" class="imp-tgt ${open===g.k?'on':''}" data-imp-tggrp="${g.k}" aria-pressed="${open===g.k}"><span class="e">${g.ic}</span><span class="l">${esc(g.lb)}</span>${n?`<i>${n}</i>`:''}</button>`}).join('');
+ let panel='<div class="imp-note">Tippe oben auf eine Gruppe, um ihre Tags zu sehen. Oder suche direkt.</div>';
+ const cg=gr.find(g=>g.k===open);
+ if(cg){const th={};cg.tags.forEach(t=>{let n='';try{n=(getTagMeta(cg.k,t).theme||'').trim()}catch(e){}(th[n||'Allgemein']||(th[n||'Allgemein']=[])).push(t)});let ent=Object.entries(th);try{if(cg.k!=='_x')ent=sortedThemeEntries(cg.k,th)}catch(e){}
+  panel=ent.map(([n,ts])=>(ent.length>1?`<div class="imp-tgth">${esc(n)}</div>`:'')+`<div class="imp-chips">${ts.map(t=>impTgChip(cg.k,t,have)).join('')}</div>`).join('')}
+ const kof=new Map();gr.forEach(g=>g.tags.forEach(t=>{if(!kof.has(impLc(t)))kof.set(impLc(t),g.k)}));
  o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Tags"><div class="imp-h"><b>Tags</b><button type="button" data-imp-subx aria-label="Fertig">✕</button></div><div class="imp-body">
  <div class="imp-chips">${r.tags.map((t,k)=>`<span class="imp-chip ${lib.some(x=>impLc(x)===impLc(t))?'':'new'}">${esc(t)}<button type="button" data-imp-tgrm="${k}" aria-label="Entfernen">×</button></span>`).join('')||'<span class="imp-empty">Noch keine gewählt</span>'}</div>
- <div class="imp-sec">Liste einfügen (mit Komma getrennt)</div><textarea id="imp_tg_ta" rows="3" placeholder="z. B. Türkisch, Schnell, Vegetarisch" spellcheck="false"></textarea><button type="button" class="btn p" data-imp-tgpaste>Tags übernehmen</button><div id="imp_tg_res" class="imp-note"></div>
- <div class="imp-sec">Aus deiner Liste</div><input class="imp-in" id="imp_tg_q" type="search" placeholder="Suchen …" autocomplete="off"><div class="imp-chips" id="imp_tg_lib">${lib.map(u=>`<button type="button" class="imp-chip imp-pick ${have.has(impLc(u))?'on':''}" data-imp-tgpick="${esc(u)}">${esc(u)}</button>`).join('')}</div>
+ <input class="imp-in" id="imp_tg_q" type="search" placeholder="Tag suchen …" autocomplete="off">
+ <div id="imp_tg_nav"><div class="imp-tgg">${tiles}</div><div id="imp_tg_panel">${panel}</div></div>
+ <div id="imp_tg_lib" class="imp-chips" hidden>${lib.map(t=>impTgChip(kof.get(impLc(t))||'_x',t,have)).join('')}</div>
+ <details class="imp-det"><summary>Liste einfügen (mit Komma getrennt)</summary><textarea id="imp_tg_ta" rows="3" placeholder="z. B. Türkisch, Schnell, Vegetarisch" spellcheck="false"></textarea><button type="button" class="btn p" data-imp-tgpaste>Tags übernehmen</button><div id="imp_tg_res" class="imp-note"></div></details>
  </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
 }
 function impFootOpen(){try{return localStorage.getItem('kochbuch_imp_foot')!=='0'}catch(e){return true}}
@@ -5495,7 +5519,8 @@ window.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('
  if('impTgpick' in d){const u=d.impTgpick,k=r.tags.findIndex(x=>impLc(x)===impLc(u));if(k>=0)r.tags.splice(k,1);else r.tags.push(u);const q=(document.getElementById('imp_tg_q')||{}).value||'';impTagSheet();const qi=document.getElementById('imp_tg_q');if(qi&&q){qi.value=q;qi.dispatchEvent(new Event('input'))}return}
  if('impTgpaste' in d){const ta=document.getElementById('imp_tg_ta'),tl=new Map(impTags().map(x=>[impLc(x),x]));let ad=0,nw=0;impSplitList(ta.value).forEach(x=>{const c=tl.get(impLc(x))||x;if(!r.tags.some(y=>impLc(y)===impLc(c))){r.tags.push(c);ad++;if(!tl.has(impLc(x)))nw++}});impTagSheet();const rs=document.getElementById('imp_tg_res');if(rs)rs.textContent=ad+' Tags übernommen'+(nw?' ('+nw+' neu)':'')+'.'}
 },true);
-document.addEventListener('input',e=>{const t=e.target;if(!t||t.id!=='imp_tg_q')return;const q=impLc(t.value.trim());document.querySelectorAll('#imp_tg_lib .imp-pick').forEach(b=>{b.style.display=!q||impLc(b.textContent).includes(q)?'':'none'})});
+document.addEventListener('input',e=>{const t=e.target;if(!t||t.id!=='imp_tg_q')return;const q=impLc(t.value.trim()),nav=document.getElementById('imp_tg_nav'),all=document.getElementById('imp_tg_lib');if(!nav||!all)return;nav.hidden=!!q;all.hidden=!q;all.querySelectorAll('.imp-pick').forEach(b=>{b.style.display=!q||impLc(b.textContent).includes(q)?'':'none'})});
+window.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-imp-tggrp]');if(!t||!IMP.rec)return;e.stopImmediatePropagation();e.preventDefault();IMP.tgKey=IMP.tgKey===t.dataset.impTggrp?'':t.dataset.impTggrp;impTagSheet()},true);
 function impSave(){
  const r=IMP.rec;if(!r)return;
  const t=String(r.t||'').trim();if(!t){alert('Bitte einen Titel eintragen.');return}
@@ -5626,6 +5651,8 @@ html.imp-lock,html.imp-lock body{overflow:hidden}
 .imp-h button{background:none;border:0;color:inherit;font-size:20px;padding:4px 8px;cursor:pointer}
 .imp-body{flex:1;min-height:0;overflow:auto;padding:12px 16px 18px;display:flex;flex-direction:column;gap:8px}
 .imp-foot{padding:10px 14px;border-top:1px solid #2b3553;display:flex;flex-direction:column;gap:8px;background:#0e1424}
+.imp-tgg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.imp-tgt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:66px;border:1px solid #2b3553;border-radius:14px;background:linear-gradient(145deg,#1b2236,#12182a);color:#e6e9f2;font:inherit;font-size:11px;cursor:pointer;padding:6px 2px}.imp-tgt .e{font-size:24px;line-height:1.1}.imp-tgt.on{border-color:#e9c46a;background:#2a2a24}.imp-tgt i{position:absolute;top:4px;right:6px;font-style:normal;background:#e9c46a;color:#1a1a1a;border-radius:9px;font-size:11px;font-weight:800;padding:0 6px}.imp-tgth{font-weight:800;color:#e9c46a;font-size:13px;margin:10px 0 6px}.imp-tge{margin-right:2px}.imp-det{margin-top:12px}.imp-det summary{cursor:pointer;color:#9aa5c0;font-size:13px;padding:6px 0}
+.stp-row{display:flex;gap:10px;padding:10px;border:1px solid #2b3553;border-radius:14px;background:#0f1628;margin-bottom:8px}.stp-th{position:relative;flex:none;width:96px;height:96px;border-radius:10px;overflow:hidden;background:#0a0f1d;border:1px solid #2b3553;display:flex;align-items:center;justify-content:center;text-align:center;color:#6f7a96;font-size:12px;padding:0;cursor:pointer}.stp-th img{width:100%;height:100%;object-fit:cover}.stp-bn{position:absolute;left:4px;bottom:4px;background:#000a;color:#fff;font-size:11px;padding:1px 6px;border-radius:8px}.stp-tx{min-width:0;flex:1}.stp-tx b{font-size:14px;color:#f3f1ea}.stp-tx p{margin:4px 0;font-size:12.5px;color:#9aa5c0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.stp-tx small{color:#e9c46a;font-size:11px}.stp-pick{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin-top:-4px}.stp-pc{position:relative;flex:none;width:72px;height:72px;border-radius:10px;overflow:hidden;border:2px solid #2b3553;background:#0a0f1d;padding:0;color:#9aa5c0;font-size:11px;cursor:pointer}.stp-pc img{width:100%;height:100%;object-fit:cover}.stp-pc.on{border-color:#e9c46a}.stp-pc.emp{opacity:.4}.stp-pc b{position:absolute;left:3px;top:3px;background:#000b;color:#fff;border-radius:8px;padding:0 6px;font-size:11px}.stp-pc i{position:absolute;right:3px;bottom:3px;background:#e9c46a;color:#111;border-radius:8px;padding:0 5px;font-size:10px;font-style:normal;font-weight:800}
 .imp-sum{font-size:13px;color:#9aa5c0;display:flex;align-items:center;justify-content:space-between;gap:8px}.imp-ft{background:none;border:1px solid #2b3553;border-radius:10px;color:#e9c46a;font:inherit;font-size:13px;padding:5px 10px;cursor:pointer}.imp-acts{display:flex;gap:8px;flex-wrap:wrap}.imp-acts .btn{flex:1 1 110px}
 .imp-cnt{display:inline-block;min-width:18px;border-radius:9px;background:#eabf68;color:#1b1409;font-size:12px;font-weight:700;padding:0 6px;margin-left:4px}
 .imp-hint{margin:0;color:#9aa5c0;font-size:14px}
