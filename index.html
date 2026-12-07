@@ -5271,7 +5271,7 @@ function impReview(keepScroll){
   const chips=s.ings.map((u,k)=>{const it=items[u.iid];if(!it)return '';const key=n+':'+k,own=u.amt&&u.amt!==it.a,ed=IMP.ingEdit===key;return `<button type="button" class="imp-ig${own?' own':''}" data-imp-ig="${key}">${esc((u.amt||it.a)?(u.amt||it.a)+' ':'')}${esc(it.n)}</button>${ed?`<div class="imp-tmed"><input class="imp-in" data-imp-igv="${key}" value="${esc(u.amt||it.a)}" placeholder="Menge in diesem Schritt" aria-label="Menge in diesem Schritt"><span class="imp-note">von ${esc(it.a||'–')}</span><button type="button" class="imp-x" data-imp-igdel="${key}" aria-label="Aus Schritt entfernen">×</button></div>`:''}`}).join('');
   const addSel=IMP.ingAdd===String(n)?`<select class="imp-in" data-imp-igadd="${n}"><option value="">Zutat wählen …</option>${r.ingG.map(g=>g.items.filter(it=>!s.ings.some(u=>u.iid===it.id)||true).map(it=>`<option value="${it.id}">${esc((it.a?it.a+' ':'')+it.n)}</option>`).join('')).join('')}</select>`:'';
   return `<div class="imp-st${s.noTitle?' warn':''}"><div class="imp-st-h"><span class="imp-n">${n+1}</span><input class="imp-in imp-sti" data-imp-st="${n}" value="${esc(s.title)}" aria-label="Überschrift Schritt ${n+1}"></div><ul>${s.sents.map((l,k)=>IMP.sentEdit===n+':'+k?`<li class="imp-se"><textarea class="imp-in imp-sta" data-imp-sv="${n}:${k}" rows="${Math.max(2,Math.ceil(l.length/34))}" aria-label="Satz bearbeiten">${esc(l)}</textarea><div class="imp-seb"><button type="button" class="imp-add" data-imp-sdone="1">✓ Fertig</button><button type="button" class="imp-x" data-imp-sdel="${n}:${k}" aria-label="Satz löschen">×</button></div></li>`:`<li class="imp-sl" data-imp-sent="${n}:${k}">${impSentHtml(l)}</li>`).join('')||'<li class="imp-empty">kein Text</li>'}</ul><div class="imp-st-x"><button type="button" class="imp-add" data-imp-sadd="${n}">＋ Satz</button></div><div class="imp-st-x">${tms}<button type="button" class="imp-add" data-imp-tmadd="${n}">＋ Timer</button></div><div class="imp-st-x">${chips}<button type="button" class="imp-add" data-imp-igaddb="${n}">＋ Zutat</button>${addSel}</div>${IMP.tipEdit===String(n)?`<div class="imp-se"><textarea class="imp-in imp-sta" data-imp-tv="${n}" rows="${Math.max(2,Math.ceil((s.tip||'').length/34))}" aria-label="Tipp bearbeiten">${esc(s.tip||'')}</textarea><div class="imp-seb"><button type="button" class="imp-add" data-imp-tdone="1">✓ Fertig</button><button type="button" class="imp-x" data-imp-tdel="${n}" aria-label="Tipp löschen">×</button></div></div>`:s.tip?`<div class="imp-tip imp-sl" data-imp-tip="${n}">💡 ${esc(s.tip)}</div>`:`<div class="imp-st-x"><button type="button" class="imp-add" data-imp-tadd="${n}">＋ Tipp</button></div>`}<div class="imp-pic">${s.img?`<img src="${esc(s.img)}" alt=""><button type="button" class="imp-x" data-imp-imgdel="s${n}" aria-label="Bild entfernen">×</button>`:''}<label class="imp-fl">🖼 Bild<input type="file" accept="image/*" data-imp-file="s${n}"></label><button type="button" class="imp-add" data-imp-clip="s${n}">📋 Einfügen</button></div></div>`}).join('');
- const nutBox=`<div class="imp-sec">Nährwerte (${esc(nutLabelFor(r.srvLabel))})</div><div class="imp-nut">${[['kcal','Kalorien'],['protein','Protein'],['carbs','Kohlenhydrate'],['fat','Fett'],['sugar','Zucker'],['fiber','Ballaststoffe']].map(([k,l])=>`<label class="imp-f">${l}<input class="imp-in" data-imp-nut="${k}" inputmode="decimal" placeholder="0" value="${esc(r.nut[k]||'')}"></label>`).join('')}</div>`;
+ const nutBox=`<div class="imp-sec">Nährwerte (${esc(impBezugText(r))})</div><div class="imp-nut">${[['kcal','Kalorien'],['protein','Protein'],['carbs','Kohlenhydrate'],['fat','Fett'],['sugar','Zucker'],['fiber','Ballaststoffe']].map(([k,l])=>`<label class="imp-f">${l}<input class="imp-in" data-imp-nut="${k}" inputmode="decimal" placeholder="0" value="${esc(r.nut[k]||'')}"></label>`).join('')}</div>`;
  o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Rezept prüfen"><div class="imp-h"><b>${old?(IMP.direct?'Rezept anpassen':'Änderung prüfen'):'Rezept prüfen'}</b><button type="button" data-imp-x aria-label="Schließen">✕</button></div><div class="imp-body">
  ${w.length?`<div class="imp-warn"><b>Bitte ansehen (${w.length})</b>${w.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div>`:''}
  ${old&&(old.ki&&Array.isArray(old.ki.var)&&old.ki.var.length)?`<div class="imp-warn"><b>Varianten</b><div>Dieses Rezept hat ${old.ki.var.length} Variante${old.ki.var.length===1?'':'n'}. Sie bleiben bestehen, prüfe sie nach dem Speichern, wenn sich Zutaten geändert haben.</div></div>`:''}
@@ -5287,7 +5287,7 @@ function impReview(keepScroll){
  ${nutBox}
  <div class="imp-sec">Zutaten</div>${ingHtml}
  <div class="imp-sec">Zubereitung</div>${stHtml||'<div class="imp-empty">Keine Schritte</div>'}
- </div><div class="imp-foot"><div class="imp-sum">${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer</div><div class="imp-acts"><button type="button" class="btn" data-imp-tags>🏷 Tags <span class="imp-cnt">${r.tags.length}</span></button><button type="button" class="btn" data-imp-uts>🍴 Utensilien <span class="imp-cnt">${r.utensils.length}</span></button></div><div class="imp-acts"><button type="button" class="btn" data-imp-stp>🖼 Bilder für die Schritte</button>${old&&IMP.direct?'<button type="button" class="btn" data-imp-classic title="Alle Felder, Varianten, Emoji">⚙ Erweitert</button>':''}</div><div class="imp-acts"><button type="button" class="btn" data-imp-ki>✨ Tags &amp; Utensilien per ChatGPT</button></div><div class="imp-acts"><button type="button" class="btn p" data-imp-save>Speichern</button></div></div></div>`;
+ </div><div class="imp-foot"><div class="imp-sum"><span>${nI} Zutaten · ${r.steps.length} Schritt${r.steps.length===1?'':'e'} · ${nT} Timer</span><button type="button" class="imp-ft" data-imp-ft aria-expanded="${impFootOpen()}">${impFootOpen()?'▾ Einklappen':'▴ Mehr'}</button></div>${impFootOpen()?`<div class="imp-acts"><button type="button" class="btn" data-imp-tags>🏷 Tags <span class="imp-cnt">${r.tags.length}</span></button><button type="button" class="btn" data-imp-uts>🍴 Utensilien <span class="imp-cnt">${r.utensils.length}</span></button></div><div class="imp-acts"><button type="button" class="btn" data-imp-stp>🖼 Bilder für die Schritte</button><button type="button" class="btn" data-imp-ki>✨ Prompter</button></div>`:''}<div class="imp-acts"><button type="button" class="btn p" data-imp-save>Speichern</button></div></div></div>`;
  IMP.view='review';const b=o.querySelector('.imp-body');if(b&&keepScroll)b.scrollTop=top;
 }
 /* ---------- Utensilien-Fenster ---------- */
@@ -5361,7 +5361,7 @@ function impClip(target){
 function impEditOpen(rid){const r=find(rid);if(!r)return false;
  IMP.mode='edit';IMP.rid=rid;IMP.raw='';IMP.direct=true;
  const il=stepIngLines({ing:r.ing||[]}),keyToId={};
- const rec={t:r.t||'',srv:r.srv||1,srvLabel:r.srvLabel||'',time:r.time||0,c:r.c||'',tags:(r.tags||[]).slice(),utensils:(r.utensils||[]).slice(),nut:Object.assign({kcal:'',protein:'',carbs:'',fat:'',sugar:'',fiber:''},r.nutrition||{}),note:r.note||'',img:r.img||'',ingG:[],steps:[]};
+ const rec={t:r.t||'',srv:r.srv||1,srvLabel:r.srvLabel||'',time:r.time||0,c:r.c||'',tags:(r.tags||[]).slice(),utensils:(r.utensils||[]).slice(),nut:Object.assign({kcal:'',protein:'',carbs:'',fat:'',sugar:'',fiber:''},r.nutrition||{}),note:r.note||'',img:r.img||'',ingG:[],steps:[],nb:r.nutBasis&&Number(r.nutBasis.n)>0?{n:Number(r.nutBasis.n),u:r.nutBasis.u}:null};
  let g=null,k=0;
  (r.ing||[]).forEach(x=>{x=String(x);if(x.startsWith('## ')){g={t:x.slice(3),items:[]};rec.ingG.push(g);return}if(!x.trim())return;if(!g){g={t:'',items:[]};rec.ingG.push(g)}const p=ingSplit(x),it={id:impNid(),a:p.amount||'',n:p.name||x};g.items.push(it);if(il[k])keyToId[il[k].key]=it.id;k++});
  (r.steps||[]).forEach((txt,n)=>{const sents=String(txt||'').split('\n').map(l=>l.replace(/^\s*[-*•]\s*/,'').trim()).filter(Boolean);
@@ -5382,15 +5382,19 @@ function impTagSheet(){
  <div class="imp-sec">Aus deiner Liste</div><input class="imp-in" id="imp_tg_q" type="search" placeholder="Suchen …" autocomplete="off"><div class="imp-chips" id="imp_tg_lib">${lib.map(u=>`<button type="button" class="imp-chip imp-pick ${have.has(impLc(u))?'on':''}" data-imp-tgpick="${esc(u)}">${esc(u)}</button>`).join('')}</div>
  </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
 }
+function impFootOpen(){try{return localStorage.getItem('kochbuch_imp_foot')!=='0'}catch(e){return true}}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-imp-ft]');if(!t)return;e.preventDefault();try{localStorage.setItem('kochbuch_imp_foot',impFootOpen()?'0':'1')}catch(x){}impReview(true)});
+function impBezugText(r){const b=r.nb;if(b&&Number(b.n)>0){if(b.u==='p'){const l=String(r.srvLabel||'').trim();const base=l?(l.replace(/(en|n)$/,'')||'Stück'):'Portion';return Number(b.n)===1?'pro '+base:'pro '+fmtS(Number(b.n))+' '+(l||'Portionen')}return 'je '+fmtS(Number(b.n))+' '+b.u}return nutLabelFor(r.srvLabel)}
 function impKiPrompt(r){
  const tags=impTags(),ut=impLib();
  const ing=r.ingG.map(g=>(g.t?'['+g.t+'] ':'')+g.items.map(it=>((it.a||'')+' '+it.n).trim()).join('; ')).join('\n');
  const st=r.steps.map((x,i)=>(i+1)+'. '+x.title+': '+x.sents.map(q=>impSentSave(q)).filter(Boolean).join(' ')).join('\n');
- return `Ich schicke dir ein Rezept. Wähle dazu passende Tags und Utensilien, ausschließlich aus MEINEN Listen unten.
+ return `Ich schicke dir ein Rezept. Du sollst (1) die Menge prüfen, (2) Nährwerte berechnen und (3) passende Tags und Utensilien aus MEINEN Listen wählen.
 
 REZEPT
 Titel: ${r.t||''}
 Kapitel: ${r.c||'(keins)'}
+Meine bisherige Mengenangabe: ${r.srv||1} ${r.srvLabel||'Portionen'}
 Zutaten:
 ${ing||'(keine)'}
 Zubereitung:
@@ -5402,33 +5406,87 @@ ${tags.join(', ')||'(noch keine)'}
 MEINE UTENSILIEN (Schreibweise genau so übernehmen):
 ${ut.join(', ')||'(noch keine)'}
 
-REGELN
-- Tags: 4 bis 8 passende aus meiner Liste, zum Beispiel Land oder Region, Art des Gerichts, Anlass, Ernährung, Hauptzutat und Eigenschaften wie schnell oder Meal Prep. Nur wenn in meiner Liste wirklich nichts passt, darfst du höchstens 2 neue kurze Tags vorschlagen (ein bis zwei Wörter).
-- Utensilien: alle, die man für diese Zubereitung wirklich braucht, aus meiner Liste. Ein neues Utensil nur, wenn es wirklich fehlt (allgemeiner Name, Einzahl).
-- Nichts erklären, nichts begründen.
+SCHRITT 1: MENGE PRÜFEN (zuerst, alles Weitere baut darauf auf)
+- Rechne aus den Zutaten und der Zubereitung nach, wie viel das Rezept insgesamt ergibt. Steht eine Stückzahl im Titel oder in den Schritten (zum Beispiel "ergibt 40 Kekse" oder "zu 12 Kugeln formen"), nimm diese.
+- Wähle EINE Einheit: Stück (einzelne gleiche Teile wie Kekse, Muffins, Brötchen, Riegel), Portionen (Gerichte, die man als Portion isst), g (Gesamtgewicht, zum Beispiel Aufstriche, Teige, Brot, Müsli) oder ml (Gesamtvolumen, zum Beispiel Getränke, Smoothies, Saucen, Suppen).
+- Die Menge ist eine ganze Zahl. Rechne kg in g und l in ml um. Zutaten zählen mit ihrem Gewicht, Wasserverlust beim Garen oder Backen ignorierst du.
+- Weicht das Ergebnis von meiner bisherigen Angabe ab, gilt dein Ergebnis. Gib die Menge in jedem Fall an.
+
+SCHRITT 2: NÄHRWERTE
+- Rechne die Nährwerte aller Zutaten zusammen (Gesamtsumme des Rezepts) und teile sie dann durch die Menge aus Schritt 1.
+- Bezug passend zur Einheit: bei Stück "pro Stück", bei Portionen "pro Portion", bei g "je 100 g", bei ml "je 100 ml".
+- Beispiel: Ergeben die Zutaten 200 g und enthalten zusammen 100 g Protein, dann sind es je 100 g genau 50 g Protein. Bei 40 Keksen mit insgesamt 80 g Fett sind es pro Keks 2 g Fett (nicht durch 50 teilen, wenn es nur 40 sind).
+- Nimm übliche Durchschnittswerte für die Zutaten. Kalorien als ganze Zahl, alles andere mit höchstens einer Nachkommastelle, Werte in g.
+
+SCHRITT 3: TAGS UND UTENSILIEN
+- Tags: 4 bis 8 passende aus meiner Liste (Land oder Region, Art des Gerichts, Anlass, Ernährung, Hauptzutat, Eigenschaften wie schnell oder Meal Prep). Nur wenn wirklich nichts passt, höchstens 2 neue kurze Tags (ein bis zwei Wörter).
+- Utensilien: alle, die man für diese Zubereitung braucht, aus meiner Liste. Ein neues Utensil nur, wenn es wirklich fehlt (allgemeiner Name, Einzahl).
 
 ANTWORT
-Gib NUR einen Codeblock mit genau zwei Zeilen aus:
+Gib NUR einen Codeblock aus, genau in dieser Form, ohne weitere Erklärung:
+Menge: 40 Stück
+Bezug: pro Stück
+Kalorien: 120
+Protein: 3,5
+Kohlenhydrate: 15
+Fett: 5,5
+Zucker: 8
+Ballaststoffe: 1
 Tags: Tag1, Tag2, Tag3
-Utensilien: Utensil1, Utensil2, Utensil3`}
+Utensilien: Utensil1, Utensil2
+Hinweis: (nur wenn nötig, ein kurzer Satz, zum Beispiel wenn du eine Zutat ohne Mengenangabe geschätzt hast)`}
 function impKiSheet(msg){
- const r=IMP.rec;
+ const r=IMP.rec,nut=r.nut||{},hasN=['kcal','protein','carbs','fat'].some(k=>String(nut[k]||'').trim());
  let o=document.getElementById('imp-sub');if(!o){o=document.createElement('div');o.id='imp-sub';o.className='imp-ov imp-sub';document.body.appendChild(o)}
- o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Tags und Utensilien per ChatGPT"><div class="imp-h"><b>Tags &amp; Utensilien per ChatGPT</b><button type="button" data-imp-subx aria-label="Fertig">✕</button></div><div class="imp-body">
- <div class="imp-sec">1. Prompt kopieren</div><div class="imp-note">Der Prompt enthält dein Rezept und deine eigenen Tag- und Utensilien-Listen. ChatGPT sucht daraus passende heraus.</div><button type="button" class="btn p" data-imp-kicopy>📋 Prompt kopieren</button>
- <div class="imp-sec">2. Antwort von ChatGPT einfügen</div><textarea id="imp_ki_ta" rows="4" placeholder="Tags: …&#10;Utensilien: …" spellcheck="false"></textarea><button type="button" class="btn p" data-imp-kiapply>Übernehmen</button><div id="imp_ki_res" class="imp-note">${esc(msg||'')}</div>
- <div class="imp-sec">Jetzt im Rezept</div><div class="imp-note"><b>Tags (${r.tags.length}):</b> ${esc(r.tags.join(', ')||'keine')}<br><b>Utensilien (${r.utensils.length}):</b> ${esc(r.utensils.join(', ')||'keine')}</div>
+ o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Prompter"><div class="imp-h"><b>✨ Prompter</b><button type="button" data-imp-subx aria-label="Fertig">✕</button></div><div class="imp-body">
+ <div class="imp-sec">1. Prompt kopieren</div><div class="imp-note">Enthält dein Rezept und deine Tag- und Utensilien-Listen. ChatGPT prüft zuerst die Menge, rechnet dann die Nährwerte auf Stück, Portion oder 100 g/ml um und wählt Tags und Utensilien.</div><button type="button" class="btn p" data-imp-kicopy>📋 Prompt kopieren</button>
+ <div class="imp-sec">2. Antwort von ChatGPT einfügen</div><textarea id="imp_ki_ta" rows="5" placeholder="Menge: …&#10;Bezug: …&#10;Kalorien: …&#10;Tags: …&#10;Utensilien: …" spellcheck="false"></textarea><button type="button" class="btn p" data-imp-kiapply>Übernehmen</button><div id="imp_ki_res" class="imp-note">${esc(msg||'')}</div>
+ <div class="imp-sec">Jetzt im Rezept</div><div class="imp-note"><b>Menge:</b> ${esc(String(r.srv||1)+' '+(r.srvLabel||'Portionen'))}<br><b>Nährwerte (${esc(impBezugText(r))}):</b> ${hasN?esc(`${nut.kcal||0} kcal · Protein ${nut.protein||0} g · KH ${nut.carbs||0} g · Fett ${nut.fat||0} g`+(String(nut.sugar||'').trim()?` · Zucker ${nut.sugar} g`:'')+(String(nut.fiber||'').trim()?` · Ballaststoffe ${nut.fiber} g`:'')):'keine'}<br><b>Tags (${r.tags.length}):</b> ${esc(r.tags.join(', ')||'keine')}<br><b>Utensilien (${r.utensils.length}):</b> ${esc(r.utensils.join(', ')||'keine')}</div>
  </div><div class="imp-foot"><div class="imp-acts"><button type="button" class="btn p" data-imp-subx>Fertig</button></div></div></div>`;
 }
 function impKiApply(txt){
- const clean=x=>String(x||'').replace(/[`*_]/g,'').trim();let tg=[],ut=[],found=0;
- String(txt||'').split(/\r?\n/).forEach(l=>{l=clean(l).replace(/^[-•]\s*/,'');let m=/^(?:tags?|schlagw[oö]rter)\s*[:：]\s*(.*)$/i.exec(l);if(m){found++;tg=tg.concat(impSplitList(m[1]));return}
-  m=/^(?:utensilien|utensil|ger[aä]te)\s*[:：]\s*(.*)$/i.exec(l);if(m){found++;ut=ut.concat(impSplitList(m[1]))}});
- if(!found)return {ok:false,msg:'Ich finde keine Zeile „Tags:“ oder „Utensilien:“. Kopiere die Antwort aus dem Codeblock von ChatGPT.'};
- const r=IMP.rec,tl=new Map(impTags().map(x=>[impLc(x),x])),ul=new Map(impLib().map(x=>[impLc(x),x]));let at=0,au=0,nt=0,nu=0;
+ const clean=x=>String(x||'').replace(/[`*_]/g,'').trim(),num=s=>{const m=/(\d+(?:[.,]\d+)?)/.exec(String(s||''));return m?parseFloat(m[1].replace(',','.')):null};
+ let tg=[],ut=[],found=0,mengeS='',bezugS='',hint='';const nv={};
+ const NK=[['kcal',/^(?:kalorien|kcal|energie)/i],['protein',/^(?:protein|eiwei[ßs])/i],['carbs',/^(?:kohlenhydrate|kh)/i],['fat',/^fett/i],['sugar',/^(?:davon\s+)?zucker/i],['fiber',/^ballaststoffe/i]];
+ String(txt||'').split(/\r?\n/).forEach(l=>{l=clean(l).replace(/^[-•]\s*/,'');let m;
+  if(m=/^(?:tags?|schlagw[oö]rter)\s*[:：]\s*(.*)$/i.exec(l)){found++;tg=tg.concat(impSplitList(m[1]));return}
+  if(m=/^(?:utensilien|utensil|ger[aä]te)\s*[:：]\s*(.*)$/i.exec(l)){found++;ut=ut.concat(impSplitList(m[1]));return}
+  if(m=/^menge\s*[:：]\s*(.*)$/i.exec(l)){found++;mengeS=m[1];return}
+  if(m=/^bezug\s*[:：]\s*(.*)$/i.exec(l)){found++;bezugS=m[1];return}
+  if(m=/^hinweis\s*[:：]\s*(.*)$/i.exec(l)){hint=m[1];return}
+  m=/^([^:：]{2,24})\s*[:：]\s*(.*)$/.exec(l);if(m){const k=NK.find(x=>x[1].test(m[1].trim()));if(k){const v=num(m[2]);if(v!==null){nv[k[0]]=v;found++}}}});
+ if(!found)return {ok:false,msg:'Ich finde keine Zeilen wie „Menge:“, „Kalorien:“, „Tags:“ oder „Utensilien:“. Kopiere die Antwort aus dem Codeblock von ChatGPT.'};
+ const r=IMP.rec;if(!r.nut)r.nut={};const out=[],warn=[];
+ /* Menge + Bezug + Nährwerte gehören zusammen */
+ const hasN=Object.keys(nv).length>0;
+ if(mengeS||bezugS||hasN){
+  let ok=true,srv=null,lab=null,nb=null,kind='';
+  if(mengeS){const mm=/(\d+(?:[.,]\d+)?)\s*([A-Za-zÄÖÜäöüß.]*)/.exec(mengeS);if(!mm){ok=false;warn.push('Die Menge „'+mengeS+'“ verstehe ich nicht.')}else{let n=parseFloat(mm[1].replace(',','.')),u=mm[2].replace(/\.$/,''),x=u.toLocaleLowerCase('de-DE');
+    if(/^(g|gr|gramm)$/.test(x)){lab='g';kind='g'}else if(x==='kg'){lab='g';n*=1000;kind='g'}else if(x==='ml'){lab='ml';kind='ml'}else if(/^(l|liter)$/.test(x)){lab='ml';n*=1000;kind='ml'}else if(/^portion(en)?$/.test(x)){lab='';kind='portion'}else if(/^(st[üu]ck|stk|st)$/.test(x)){lab='Stück';kind='other'}else if(x){lab=u.charAt(0).toLocaleUpperCase('de-DE')+u.slice(1);kind='other'}else{ok=false;warn.push('Bei der Menge „'+mengeS+'“ fehlt die Einheit.')}
+    srv=Math.max(1,Math.round(n))}}
+  else{srv=Number(r.srv)||1;lab=r.srvLabel||'';const ux=exUnit({srv:r.srv,srvLabel:r.srvLabel});kind=ux.kind}
+  if(ok&&(bezugS||hasN)){
+   const bs=bezugS||'';let b=null,mm;
+   if(mm=/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b/i.exec(bs)){let n=parseFloat(mm[1].replace(',','.')),u=mm[2].toLowerCase();if(u==='kg'){n*=1000;u='g'}if(u==='l'){n*=1000;u='ml'}b={n,u,w:u}}
+   else if(/portion/i.test(bs)){mm=/(\d+(?:[.,]\d+)?)/.exec(bs);b={n:mm?parseFloat(mm[1].replace(',','.')):1,u:'p',w:'portion'}}
+   else if(/st[üu]ck|stk|\bpro\b/i.test(bs)){mm=/(\d+(?:[.,]\d+)?)/.exec(bs);b={n:mm?parseFloat(mm[1].replace(',','.')):1,u:'p',w:'stk'}}
+   if(!b){ok=false;warn.push('Der Bezug „'+bs+'“ fehlt oder ist unklar (erwartet: pro Stück, pro Portion, je 100 g oder je 100 ml).')}
+   else{const fit=(b.w==='g'&&kind==='g')||(b.w==='ml'&&kind==='ml')||(b.w==='portion'&&kind==='portion')||(b.w==='stk'&&kind==='other');
+    if(!fit){ok=false;warn.push('Der Bezug „'+bs+'“ passt nicht zur Menge „'+(mengeS||(srv+' '+(lab||'Portionen')))+'“. ChatGPT soll Menge und Bezug gleich wählen, zum Beispiel „40 Stück“ mit „pro Stück“ oder „450 ml“ mit „je 100 ml“.')}else nb={n:b.n,u:b.u}}}
+  if(ok){
+   const was=(r.srv||1)+' '+(r.srvLabel||'Portionen');r.srv=srv;r.srvLabel=lab===null?(r.srvLabel||''):lab;const now=r.srv+' '+(r.srvLabel||'Portionen');
+   out.push(was===now?'Menge '+now+' stimmt.':'Menge geändert: '+was+' → '+now+'.');
+   if(nb)r.nb=nb;
+   if(hasN){['kcal','protein','carbs','fat','sugar','fiber'].forEach(k=>{if(nv[k]!==undefined)r.nut[k]=String(Math.round(nv[k]*10)/10).replace(',','.');else if(k==='sugar'||k==='fiber')r.nut[k]=''});
+    out.push('Nährwerte '+impBezugText(r)+' übernommen.');
+    if(['kcal','protein','carbs','fat'].every(k=>nv[k]!==undefined)){const calc=4*nv.protein+4*nv.carbs+9*nv.fat;if(Math.abs(calc-nv.kcal)>Math.max(40,.25*nv.kcal))warn.push('⚠ Die Kalorien ('+nv.kcal+') passen nicht zu Protein, Kohlenhydraten und Fett (ergibt ca. '+Math.round(calc)+' kcal). Bitte prüfen.')}}
+  }else if(hasN||mengeS)warn.push('Menge und Nährwerte wurden deshalb NICHT übernommen.')}
+ const tl=new Map(impTags().map(x=>[impLc(x),x])),ul=new Map(impLib().map(x=>[impLc(x),x]));let at=0,au=0,nt=0,nu=0;
  tg.forEach(x=>{const c=tl.get(impLc(x))||x;if(!r.tags.some(y=>impLc(y)===impLc(c))){r.tags.push(c);at++;if(!tl.has(impLc(x)))nt++}});
  ut.forEach(x=>{const c=ul.get(impLc(x))||x;if(!r.utensils.some(y=>impLc(y)===impLc(c))){r.utensils.push(c);au++;if(!ul.has(impLc(x)))nu++}});
- return {ok:true,msg:`${at} Tags und ${au} Utensilien übernommen${nt||nu?` (neu: ${nt} Tags, ${nu} Utensilien)`:''}. Du kannst sie unter „Tags“ und „Utensilien“ noch ändern.`}}
+ if(tg.length||ut.length)out.push(`${at} Tags und ${au} Utensilien übernommen${nt||nu?` (neu: ${nt} Tags, ${nu} Utensilien)`:''}.`);
+ if(hint)out.push('Hinweis von ChatGPT: '+hint);
+ return {ok:true,msg:out.concat(warn).join(' ')}}
 window.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-imp-ki],[data-imp-kicopy],[data-imp-kiapply],[data-imp-tgrm],[data-imp-tgpick],[data-imp-tgpaste]');if(!t||!IMP.rec)return;e.stopImmediatePropagation();e.preventDefault();const d=t.dataset,r=IMP.rec;
  if('impKi' in d){impKiSheet();return}
  if('impKicopy' in d){impCopy(impKiPrompt(r),t);return}
@@ -5458,11 +5516,12 @@ function impSave(){
  if(r.utensils.length||!old)o.utensils=r.utensils.slice();
  if(r.tags.length||!old)o.tags=r.tags.slice();
  o.nutrition={kcal:'',protein:'',carbs:'',fat:'',sugar:'',fiber:'',...Object.fromEntries(Object.entries(r.nut||{}).map(([k,v])=>[k,String(v||'').replace(',','.').trim()]))};
+ if(r.nb&&Number(r.nb.n)>0)o.nutBasis={n:Number(r.nb.n),u:r.nb.u};
  if(r.note)o.note=r.note;else if(!old)o.note='';
  if(r.img!==(old&&old.img||''))o.img=r.img||'';
  try{impUnitKeep(o.srvLabel)}catch(e){}
  let rid;
- if(old){const bak={...old};Object.assign(old,o);if(!save()){Object.keys(old).forEach(k=>delete old[k]);Object.assign(old,bak);alert('Speichern fehlgeschlagen. Das Rezept wurde nicht geändert. Bitte erstelle zuerst eine Sicherung.');return}rid=old.id}
+ if(old){const bak={...old};if(!o.nutBasis&&IMP.direct)delete old.nutBasis;Object.assign(old,o);if(!save()){Object.keys(old).forEach(k=>delete old[k]);Object.assign(old,bak);alert('Speichern fehlgeschlagen. Das Rezept wurde nicht geändert. Bitte erstelle zuerst eine Sicherung.');return}rid=old.id}
  else{const n={id:id(),fav:false,em:'',img:'',guideImg:'',...o};R.unshift(n);if(!save()){R=R.filter(x=>x.id!==n.id);alert('Speichern fehlgeschlagen. Deine bisherigen Rezepte wurden nicht gelöscht. Bitte erstelle zuerst eine Sicherung.');return}rid=n.id}
  impClose();go('recipe:'+rid);
 }
@@ -5567,7 +5626,7 @@ html.imp-lock,html.imp-lock body{overflow:hidden}
 .imp-h button{background:none;border:0;color:inherit;font-size:20px;padding:4px 8px;cursor:pointer}
 .imp-body{flex:1;min-height:0;overflow:auto;padding:12px 16px 18px;display:flex;flex-direction:column;gap:8px}
 .imp-foot{padding:10px 14px;border-top:1px solid #2b3553;display:flex;flex-direction:column;gap:8px;background:#0e1424}
-.imp-sum{font-size:13px;color:#9aa5c0}.imp-acts{display:flex;gap:8px;flex-wrap:wrap}.imp-acts .btn{flex:1 1 110px}
+.imp-sum{font-size:13px;color:#9aa5c0;display:flex;align-items:center;justify-content:space-between;gap:8px}.imp-ft{background:none;border:1px solid #2b3553;border-radius:10px;color:#e9c46a;font:inherit;font-size:13px;padding:5px 10px;cursor:pointer}.imp-acts{display:flex;gap:8px;flex-wrap:wrap}.imp-acts .btn{flex:1 1 110px}
 .imp-cnt{display:inline-block;min-width:18px;border-radius:9px;background:#eabf68;color:#1b1409;font-size:12px;font-weight:700;padding:0 6px;margin-left:4px}
 .imp-hint{margin:0;color:#9aa5c0;font-size:14px}
 #imp_ta,#imp_ut_ta{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #2b3553;background:#0b101d;color:inherit;padding:10px;font:14px/1.45 system-ui;resize:vertical}#imp_ta{min-height:46dvh}
