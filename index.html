@@ -5008,7 +5008,7 @@ function impBag(key,arr){let bag=null;const lk='kochbuch_cov_bag_v3_'+key;try{ba
  if(!Array.isArray(bag)||!bag.length||bag.some(i=>!(i>=0&&i<arr.length))){bag=arr.map((_,i)=>i);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}
  const i=bag.pop();try{localStorage.setItem(lk,JSON.stringify(bag))}catch(e){}return arr[i]}
 function impCovPick(){const o={};['persp','ort','licht','farbe','schrift','tisch','geschirr','region','fest','held'].forEach(k=>o[k]=impBag(k,IMP_COV[k]));o.req=[impBag('req',IMP_COV.req),impBag('req',IMP_COV.req)];if(o.req[0]===o.req[1])o.req[1]=impBag('req',IMP_COV.req);return o}
-function impCoverPrompt(t,x){t=String(t||'').trim()||'[Rezeptname]';x=String(x||'').trim()||'(keine Angabe)';const pk=impCovPick();return `Du bist Art Director für mein digitales Kochbuch. Erstelle für das Rezept unten EIN Cover-Bild. Ich kenne das Thema nicht und will nicht überlegen. Du findest passende Themen selbst anhand des Rezepts, ich wähle dann nur noch eine Nummer.
+function impCoverPrompt(t,x,z){t=String(t||'').trim()||'[Rezeptname]';x=String(x||'').trim()||'(keine Angabe)';const pk=impCovPick();return `Du bist Art Director für mein digitales Kochbuch. Erstelle für das Rezept unten EIN Cover-Bild. Ich kenne das Thema nicht und will nicht überlegen. Du findest passende Themen selbst anhand des Rezepts, ich wähle dann nur noch eine Nummer.
 
 ABLAUF (genau so einhalten)
 TEIL A: Gib zuerst NUR 4 Themen-Ideen aus, nummeriert 1 bis 4, noch KEIN Bild. Pro Idee eine Zeile: Themenname · Ort der Szene · Grund in höchstens 10 Wörtern. Idee 1 ist frei: die stärkste Verbindung zum Rezeptnamen. Die Ideen 2 bis 4 gehen von je einem der drei Themenfelder aus SCHRITT 1 aus (Feld A, B, C). Wähle in jedem Feld die zum Gericht passendste Verbindung. Passt ein Feld gar nicht, nimm ein verwandtes Thema, aber nie dasselbe wie Idee 1. Schließe mit der Frage „Welche Nummer?“ und warte auf meine Antwort.
@@ -5016,7 +5016,7 @@ TEIL B: Sobald ich eine Nummer schreibe, erstelle das Bild nach den Regeln unten
 
 MEIN REZEPT
 Titel: ${t}
-Kategorie und Zutaten: ${x}
+Kategorie und Zutaten: ${x}${z?'\nZubereitung (so entsteht das Gericht, daran musst du dich beim fertigen Gericht halten):\n'+z:''}
 
 SCHRITT 1 – THEMEN FINDEN (für Teil A)
 a) Lies den Titel wie ein Detektiv. Welche Wörter verraten Herkunft, Region, Stadt, Fest, Jahreszeit, Stil oder Anlass? Beispiele:
@@ -5051,7 +5051,7 @@ Setze das gewählte Thema an diesem Ort mit diesem Licht und dieser Farbwelt um.
 
 SCHRITT 3 – BILD (Teil B)
 - Format: Hochkant 3:4, fotorealistisch, filmisch, sehr detailreich und liebevoll dekoriert.
-- Hauptmotiv: das fertige Gericht, appetitlich, mit sichtbarer Textur, Dampf oder Glanz, im Vordergrund. Es muss auf den ersten Blick erkennbar sein, was es ist.
+- Hauptmotiv: das fertige Gericht, appetitlich, mit sichtbarer Textur, Dampf oder Glanz, im Vordergrund. Es muss auf den ersten Blick erkennbar sein, was es ist.${z?'\n- Das Gericht sieht GENAU so aus, wie es die Zubereitung oben ergibt: gleiche Form, Größe, Schichtung, Füllung und Zuschnitt (zum Beispiel kleine Röllchen, wenn sie aufgerollt und in Scheiben geschnitten werden, keine offenen Rosen). Erfinde keine andere Variante. Meine Schritt-Bilder werden später genau dieses Gericht zeigen.':''}
 - Hintergrund: eine echte, reiche Szene mit Tiefe und Ausblick (Gebäude, Landschaft, Wasser, Himmel, Lichter), dazu Requisiten und Geschirr, die zum Thema passen (zum Beispiel Laternen, Kacheln, Stoffe, Körbe, Gewürze, Dekoration).
 - Titel: Der Rezeptname steht GENAU so geschrieben, wie oben angegeben, im oberen Drittel, gut lesbar, mit allen Umlauten richtig, als gestalteter Schriftzug im oben gesetzten Schriftstil, passend in die Szene eingebaut. Ein kleiner Untertitel ist erlaubt, sonst KEIN weiterer Text.
 - Titel und Gericht liegen mit Abstand zum Rand, damit nichts abgeschnitten wird, wenn das Bild zugeschnitten wird.
@@ -5304,6 +5304,7 @@ function impUtSheet(){
 
 /* ---------- Schritt-Bilder: Prompt + Collage aufteilen ---------- */
 function impGrid(n){const T={1:[1,1],2:[2,1],3:[2,2],4:[2,2],5:[3,2],6:[3,2],7:[4,2],8:[4,2],9:[3,3],10:[4,3],11:[4,3],12:[4,3]};return T[n]||(n<=16?[4,4]:[5,Math.ceil(n/5)])}
+function impStepsBrief(r){return r.steps.slice(0,10).map((st,i)=>{const t=st.sents.map(x=>impSentSave(x)).filter(Boolean).join(' ');return (i+1)+'. '+(st.title||'')+': '+(t.length>170?t.slice(0,167)+'…':t)}).join('\n')}
 function impStepPrompt(r){
  const n=r.steps.length,[C,R]=impGrid(n),K=C*R,byId=new Map();r.ingG.forEach(g=>g.items.forEach(it=>byId.set(it.id,it)));
  const felder=r.steps.map((st,i)=>{const sents=st.sents.map(x=>impSentSave(x)).filter(Boolean).join(' '),ings=st.ings.map(u=>{const it=byId.get(u.iid);return it?(((u.amt||it.a||'')+' '+it.n).trim()):''}).filter(Boolean).join(', ');
@@ -5313,6 +5314,8 @@ function impStepPrompt(r){
  return `Erstelle EIN einziges Bild: eine Collage aus einem Raster mit ${C} Spalten × ${R} Reihe${R>1?'n':''} (${K} gleich große Felder, ${C>R?'Querformat':C===R?'quadratisch':'Hochformat'}), die Felder nur durch dünne weiße Linien getrennt.
 
 Rezept: ${r.t||'(ohne Titel)'}
+
+DAS GERICHT MUSS IMMER GLEICH AUSSEHEN: Habe ich in diesem Chat schon das Cover-Bild zu diesem Rezept bekommen oder angehängt, dann muss das Gericht in ALLEN Feldern genau wie dort aussehen (Form, Größe, Farbe, Füllung, Schichtung, Zuschnitt, Art zu servieren). Gibt es kein Cover, lege vorab für dich fest, wie das fertige Gericht aussieht, genau so, wie die Handlung es ergibt, und halte es in allen Feldern gleich. Schritte, in denen das Gericht noch nicht fertig ist, zeigen die Vorstufe DESSELBEN Gerichts (gleiche Teile, gleiche Größe, gleiche Menge).
 
 Jedes Feld zeigt GENAU EINEN Zubereitungsschritt als realistisches Foto. Gleiche Küche, gleiche Töpfe, Pfannen und Schüsseln, gleiches Licht und gleicher Stil in allen Feldern, damit es wie eine Foto-Serie wirkt. Lesereihenfolge: von links nach rechts, Reihe für Reihe.
 
@@ -5342,7 +5345,7 @@ function impStepSheet(msg){
   const pick=cl&&cl.pick===i?`<div class="stp-pick">${cl.pieces.map((p,k)=>{const who=cl.pmap.indexOf(k);return `<button type="button" class="stp-pc ${pi===k?'on':''} ${cl.empty[k]?'emp':''}" data-imp-pcs="${i}:${k}"><img src="${p}" alt=""><b>${k+1}</b>${who>=0&&who!==i?`<i>S${who+1}</i>`:''}</button>`}).join('')}<button type="button" class="stp-pc none" data-imp-pcs="${i}:-1">ohne<br>Bild</button></div>`:'';
   return `<div class="stp-row"><button type="button" class="stp-th" ${cl?`data-imp-stpick="${i}"`:'disabled'} aria-label="Bild für Schritt ${i+1} wählen">${th}</button><div class="stp-tx"><b>${i+1}. ${esc(s.title||'Schritt '+(i+1))}</b><p>${esc(txt)}</p>${cl?'<small>Bild antippen zum Tauschen</small>':''}</div></div>${pick}`}).join('');
  o.innerHTML=`<div class="imp-box" role="dialog" aria-label="Schritt-Bilder"><div class="imp-h"><b>Schritt-Bilder</b><button type="button" data-imp-subx aria-label="Schließen">✕</button></div><div class="imp-body">
- <div class="imp-sec">1. Prompt für ChatGPT</div><div class="imp-note">Passt sich an die ${n} Schritte dieses Rezepts an. ChatGPT erstellt daraus eine Collage mit ${C0} × ${R0} Feldern${C0*R0>n?` (${C0*R0-n} Feld${C0*R0-n===1?'':'er'} bleiben übrig)`:''}.</div><button type="button" class="btn p" data-imp-stpcopy>✨ Prompt für ${n} Schritte kopieren</button>
+ <div class="imp-sec">1. Prompt für ChatGPT</div><div class="imp-note">Am besten im selben ChatGPT-Chat wie das Cover, mit dem Cover-Bild als Anhang, dann sieht das Gericht in allen Feldern gleich aus. Passt sich an die ${n} Schritte dieses Rezepts an. ChatGPT erstellt daraus eine Collage mit ${C0} × ${R0} Feldern${C0*R0>n?` (${C0*R0-n} Feld${C0*R0-n===1?'':'er'} bleiben übrig)`:''}.</div><button type="button" class="btn p" data-imp-stpcopy>✨ Prompt für ${n} Schritte kopieren</button>
  <div class="imp-sec">2. Collage laden</div>
  <div class="imp-grid"><label class="imp-f">Spalten<input class="imp-in" id="imp_cg" inputmode="numeric" value="${C}"></label><label class="imp-f">Reihen<input class="imp-in" id="imp_rg" inputmode="numeric" value="${R}"></label></div>
  <div class="imp-acts"><label class="imp-fl">📷 Collage wählen<input type="file" accept="image/*" data-imp-collfile></label><button type="button" class="imp-add" data-imp-collclip>📋 Einfügen</button></div>
@@ -5582,7 +5585,7 @@ document.addEventListener('click',e=>{
  if(!IMP.rec)return;
  const R_=IMP.rec;
  if(T('[data-imp-tags]')){e.preventDefault();impTagsOpen();return}
- if(b=T('[data-imp-cover]')){e.preventDefault();const names=[];R_.ingG.forEach(g=>g.items.forEach(it=>{if(it.n)names.push(it.n)}));impCopy(impCoverPrompt(R_.t,[R_.c,names.slice(0,14).join(', ')].filter(Boolean).join(' · ')),b);return}
+ if(b=T('[data-imp-cover]')){e.preventDefault();const names=[];R_.ingG.forEach(g=>g.items.forEach(it=>{if(it.n)names.push(it.n)}));impCopy(impCoverPrompt(R_.t,[R_.c,names.slice(0,14).join(', ')].filter(Boolean).join(' · '),impStepsBrief(R_)),b);return}
  if(T('[data-imp-stp]')){e.preventDefault();impStepSheet();return}
  if(b=T('[data-imp-stpcopy]')){e.preventDefault();impCopy(impStepPrompt(R_),b);return}
  if(T('[data-imp-collclip]')){e.preventDefault();if(!navigator.clipboard||!navigator.clipboard.read){alert('Die Zwischenablage ist hier nicht verfügbar. Nimm „Collage wählen“.');return}navigator.clipboard.read().then(async items=>{for(const it of items){const ty=(it.types||[]).find(t=>/^image\//.test(t));if(ty){const bl=await it.getType(ty);impCollSplit(new File([bl],'collage.'+ty.split('/')[1],{type:ty}));return}}alert('In der Zwischenablage ist kein Bild.')}).catch(()=>alert('Kein Zugriff auf die Zwischenablage. Nimm „Collage wählen“.'));return}
